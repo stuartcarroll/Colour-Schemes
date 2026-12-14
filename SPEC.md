@@ -24,21 +24,52 @@ remaining roles filled in.
    exact-can fill lock means that can must appear in the fill run.
 4. Background lock applies to the wall colour: the emulsion hex and the sprays are built from the locked hue.
    An exact-can background lock puts that can in the sprays and matches the emulsion to its hue.
-5. Locks can be cleared individually and all at once. With no locks, the app behaves exactly as it does today.
+5. Locks can be cleared individually and all at once. With no locks, the app works as it does today
+   (one card for the chosen type), apart from the wheel change in 7.
 
 ### Generation
-6. With locks set, Generate returns one scheme card per scheme type that fits, not a single card.
-7. A type fits when a base hue exists that puts every locked role within 40 degrees of its lock
-   (a constant, easy to tune). Neutral locks (black, white, grey) never rule a type out.
+6. Generate builds one scheme for every scheme type. A single row of tabs, always present, switches
+   between them (sticky while scrolling, arrow keys work). Generate again keeps the selected type.
+7. Hue maths runs on the painter's (RYB) wheel, where red sits opposite green, blue opposite
+   orange and yellow opposite purple. This is one constant (`WHEEL`) and also applies with no locks.
+7a. A type fits when a base hue exists that keeps every locked, coloured role within 20 degrees of a
+   hue that type defines, so two locked roles are never more than 40 degrees off the ideal
+   relationship (`TOL`, easy to tune). Neutral locks (black, white, grey) never rule a type out.
    A locked role may take any hue the scheme type defines, not only the one it gets today:
-   e.g. in triadic the wall may sit on the third hue instead of the 3D hue. The fill stays the
-   dominant hue. Never return a card where a locked role reads as a different colour family.
-8. Types that don't fit are not shown. A line above the cards says how many of the seven fit.
-9. If no type fits, say so plainly and name the lock pair that conflicts.
-10. Locked roles are marked on the card (a small "locked" badge).
+   e.g. in split-complementary the wall may sit on either split hue. The fill stays the dominant hue.
+   Never return a card where a locked role reads as a different colour family.
+7b. "Predominantly" for a family fill lock: every fill can is in the family for the single-hue types;
+   at least half for multi-hue fade and hard-break clash, which need a second hue by definition.
+8. Types that don't fit the locks stay in the tab row but are struck through and disabled. A line
+   under the tabs says how many of the seven fit.
+9. If no type fits, say so plainly and name the locks that conflict; Export is disabled.
+10. A role's lock state shows on its header in the can list.
+10a. Each can in the list has a padlock: tapping it keeps that exact can in that role. The scheme on
+   screen does not change when you do this; the other types re-roll around the new lock.
 11. Generate again gives different cans within the same constraints.
-12. Existing rules still hold: fills in light-to-dark order, no can used in two roles,
-    keyline contrasts the wall, Maxi 600 badges, Copy can list (one list per card).
+12. Existing rules still hold: fills in light-to-dark order; fill, 3D and wall sprays never share a can
+    (the keyline may echo a fill, as it does today); keyline contrasts the wall.
+
+### Preview
+13. Every card shows a square mock-up: a single letter S on the wall, with each role painted where it
+    goes (wall emulsion and sprays, fill as a fade or as hard blocks for clash, 3D, highlight edge,
+    accent shines, outline, keyline). It redraws with every Generate and tab change.
+
+### Defaults
+14. Default highlight is LP-101 White, never the gloss. No Maxi 600 badges anywhere.
+
+### Export
+15. Each card has an Export button. It offers an image (PNG: scheme name, the letter-S preview and a
+    swatch row for every can and the wall emulsion) to save or share, and a bullet list of the same
+    colours to copy. This replaces the old Copy can list button.
+
+### Design
+16. The page reads as a primed wall: neutral grey surround, black ink, no accent colour, so the only
+    colour on screen is paint. One type family (Archivo), condensed for can names and labels.
+17. The preview comes first. The can list doubles as the lock controls (no separate lock panel).
+    Swatches are drawn as can tops with the coloured ring; the wall emulsion is a square.
+18. Phone: Generate and Export sit in a bar fixed to the bottom. Desktop (900 px and up): preview and
+    actions on the left, can list on the right.
 
 ### Non-goals
 - No new paint brands, no saved schemes, no share links, no accounts.
@@ -55,6 +86,6 @@ remaining roles filled in.
   returned card has a green-dominant fill and a red-hue background; no returned card violates a lock.
 - Exact-can lock: that can appears in the locked role on every returned card.
 - Impossible pair for a given type: that type is absent from the results.
-- 200 seeded runs across random lock combinations: fills are in descending lightness, no duplicate can
-  across roles, no thrown errors.
-- Browser check on a phone-width viewport: lock controls usable, cards scroll, Copy can list works.
+- 200 seeded runs across random lock combinations: every lock held, fills in descending lightness,
+  no can shared between fill, 3D and wall sprays, no thrown errors.
+- Browser check on a phone-width viewport: lock controls usable, cards scroll, export image downloads and the list copies.
