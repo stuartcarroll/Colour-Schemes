@@ -28,7 +28,9 @@ remaining roles filled in.
    (one card for the chosen type), apart from the wheel change in 7.
 
 ### Generation
-6. With locks set, Generate returns one scheme card per scheme type that fits, not a single card.
+6. With locks set, Generate returns one scheme per scheme type that fits, not a single scheme.
+   One card shows at a time; a row of tabs (one per fitting type, sticky while scrolling, arrow keys
+   work) switches between them. Generate again keeps the selected type.
 7. Hue maths runs on the painter's (RYB) wheel, where red sits opposite green, blue opposite
    orange and yellow opposite purple. This is one constant (`WHEEL`) and also applies with no locks.
 7a. A type fits when a base hue exists that keeps every locked, coloured role within 20 degrees of a

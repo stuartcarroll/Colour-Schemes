@@ -52,6 +52,10 @@ h1 span{color:var(--amber)}
 .lt small{display:block;color:var(--dim);font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fit{color:var(--dim);font-size:.84rem;margin:-6px 0 14px;min-height:1px}
 .fit.bad{color:#ff9d8a}
+.tabs{display:none;position:sticky;top:0;z-index:5;background:var(--wall);padding:8px 0;margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs .tbtn{flex-shrink:0}
+.tbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .badge.lk{background:var(--amber);color:#141416}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.open{display:flex}
@@ -80,6 +84,7 @@ h1 span{color:var(--amber)}
 <div class="types" id="types"></div>
 <div class="actions"><button class="go" id="go">Generate</button></div>
 <p class="fit" id="fit"></p>
+<div class="types tabs" id="tabs" role="tablist" aria-label="Scheme types that fit"></div>
 <div id="cards"></div>
 </div>
 <div class="sheet" id="sheet"><div class="panel">
@@ -146,7 +151,7 @@ function familyOf(p){
   if(h<195)return 'teal';
   if(h<255)return 'blue';
   if(h<310)return 'purple';
-  return p.l<38?(h>=325?'red':'purple'):'pink';
+  return p.l<30?(h>=325?'red':'purple'):'pink';
 }
 PAL.forEach(p=>{Object.assign(p,hexToHsl(p.hex));p.w=toWheel(p.h);p.fam=familyOf(p);});
 
@@ -485,25 +490,52 @@ function cardHtml(s,i){
   <div class="card-foot">${s.tip}</div>
   <button class="copy" data-i="${i}">Copy can list</button></div>`;
 }
-function show(schemes){
-  $('cards').innerHTML=schemes.map(cardHtml).join('');
+let shown=[],sel=0;
+function drawCard(){
+  const s=shown[sel];
+  $('cards').innerHTML=s?cardHtml(s,sel):'';
   document.querySelectorAll('.copy').forEach(b=>{
     b.onclick=async()=>{
-      try{await navigator.clipboard.writeText(canList(schemes[+b.dataset.i]));b.textContent='Copied ✓';
+      try{await navigator.clipboard.writeText(canList(shown[+b.dataset.i]));b.textContent='Copied ✓';
         setTimeout(()=>{b.textContent='Copy can list';},1500);}catch(e){}
     };
   });
+  document.querySelectorAll('.tab').forEach((b,i)=>{b.classList.toggle('active',i===sel);b.setAttribute('aria-selected',i===sel);b.tabIndex=i===sel?0:-1;});
+}
+function pickTab(i,focus){
+  sel=(i+shown.length)%shown.length;drawCard();
+  const b=document.querySelectorAll('.tab')[sel];
+  if(b){if(focus)b.focus();b.scrollIntoView({block:'nearest',inline:'nearest'});}
+}
+// One card at a time. With several schemes, a tab per scheme type switches between them.
+function show(schemes,keepType){
+  shown=schemes;
+  const at=schemes.findIndex(s=>s.type===keepType);sel=at<0?0:at;
+  const tabs=$('tabs');
+  if(schemes.length>1){
+    tabs.innerHTML=schemes.map((s,i)=>`<button class="tbtn tab" role="tab" data-i="${i}">${TYPES.find(t=>t.id===s.type).label}</button>`).join('');
+    tabs.style.display='flex';
+    document.querySelectorAll('.tab').forEach(b=>{
+      b.onclick=()=>pickTab(+b.dataset.i);
+      b.onkeydown=e=>{
+        if(e.key==='ArrowRight'){e.preventDefault();pickTab(sel+1,true);}
+        else if(e.key==='ArrowLeft'){e.preventDefault();pickTab(sel-1,true);}
+      };
+    });
+  }else{tabs.innerHTML='';tabs.style.display='none';}
+  drawCard();
 }
 function run(){
   const fit=$('fit');
   if(hasLocks(locks)){
+    const keep=shown[sel]&&shown.length>1?shown[sel].type:null;
     const r=generateAll(locks);
     if(r.schemes.length){
-      fit.textContent=`${r.schemes.length} of ${r.total} scheme types fit your locks.`;fit.className='fit';
+      fit.textContent=`${r.schemes.length} of ${r.total} scheme types fit your locks. Tap a type to switch.`;fit.className='fit';
     }else{
       fit.textContent=`No scheme type fits these locks together: ${r.conflict.join(' and ')}. Clear or change one of them.`;fit.className='fit bad';
     }
-    show(r.schemes);
+    show(r.schemes,keep);
   }else{
     fit.textContent='';fit.className='fit';
     const t=active==='shuffle'?TYPES[Math.floor(Math.random()*TYPES.length)].id:active;
