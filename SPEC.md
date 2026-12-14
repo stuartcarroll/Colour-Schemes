@@ -24,21 +24,27 @@ remaining roles filled in.
    exact-can fill lock means that can must appear in the fill run.
 4. Background lock applies to the wall colour: the emulsion hex and the sprays are built from the locked hue.
    An exact-can background lock puts that can in the sprays and matches the emulsion to its hue.
-5. Locks can be cleared individually and all at once. With no locks, the app behaves exactly as it does today.
+5. Locks can be cleared individually and all at once. With no locks, the app works as it does today
+   (one card for the chosen type), apart from the wheel change in 7.
 
 ### Generation
 6. With locks set, Generate returns one scheme card per scheme type that fits, not a single card.
-7. A type fits when a base hue exists that puts every locked role within 40 degrees of its lock
-   (a constant, easy to tune). Neutral locks (black, white, grey) never rule a type out.
+7. Hue maths runs on the painter's (RYB) wheel, where red sits opposite green, blue opposite
+   orange and yellow opposite purple. This is one constant (`WHEEL`) and also applies with no locks.
+7a. A type fits when a base hue exists that keeps every locked, coloured role within 20 degrees of a
+   hue that type defines, so two locked roles are never more than 40 degrees off the ideal
+   relationship (`TOL`, easy to tune). Neutral locks (black, white, grey) never rule a type out.
    A locked role may take any hue the scheme type defines, not only the one it gets today:
-   e.g. in triadic the wall may sit on the third hue instead of the 3D hue. The fill stays the
-   dominant hue. Never return a card where a locked role reads as a different colour family.
+   e.g. in split-complementary the wall may sit on either split hue. The fill stays the dominant hue.
+   Never return a card where a locked role reads as a different colour family.
+7b. "Predominantly" for a family fill lock: every fill can is in the family for the single-hue types;
+   at least half for multi-hue fade and hard-break clash, which need a second hue by definition.
 8. Types that don't fit are not shown. A line above the cards says how many of the seven fit.
 9. If no type fits, say so plainly and name the lock pair that conflicts.
 10. Locked roles are marked on the card (a small "locked" badge).
 11. Generate again gives different cans within the same constraints.
-12. Existing rules still hold: fills in light-to-dark order, no can used in two roles,
-    keyline contrasts the wall, Maxi 600 badges, Copy can list (one list per card).
+12. Existing rules still hold: fills in light-to-dark order; fill, 3D and wall sprays never share a can
+    (the keyline may echo a fill, as it does today); keyline contrasts the wall; Maxi 600 badges, Copy can list (one list per card).
 
 ### Non-goals
 - No new paint brands, no saved schemes, no share links, no accounts.
@@ -55,6 +61,6 @@ remaining roles filled in.
   returned card has a green-dominant fill and a red-hue background; no returned card violates a lock.
 - Exact-can lock: that can appears in the locked role on every returned card.
 - Impossible pair for a given type: that type is absent from the results.
-- 200 seeded runs across random lock combinations: fills are in descending lightness, no duplicate can
-  across roles, no thrown errors.
+- 200 seeded runs across random lock combinations: every lock held, fills in descending lightness,
+  no can shared between fill, 3D and wall sprays, no thrown errors.
 - Browser check on a phone-width viewport: lock controls usable, cards scroll, Copy can list works.
