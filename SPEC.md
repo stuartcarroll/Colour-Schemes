@@ -46,7 +46,7 @@ remaining roles filled in.
 10. Locked roles are marked on the card (a small "locked" badge).
 11. Generate again gives different cans within the same constraints.
 12. Existing rules still hold: fills in light-to-dark order; fill, 3D and wall sprays never share a can
-    (the keyline may echo a fill, as it does today); keyline contrasts the wall; Maxi 600 badges, Copy can list (one list per card).
+    (the keyline may echo a fill, as it does today); keyline contrasts the wall.
 
 ### Preview
 13. Every card shows a square mock-up: a single letter S on the wall, with each role painted where it
@@ -54,8 +54,12 @@ remaining roles filled in.
     accent shines, outline, keyline). It redraws with every Generate and tab change.
 
 ### Defaults
-14. Default highlight is LP-101 White, never the gloss. Maxi 600 badges show on fill, 3D and wall
-    sprays only, not on highlight, outline or keyline.
+14. Default highlight is LP-101 White, never the gloss. No Maxi 600 badges anywhere.
+
+### Export
+15. Each card has an Export button. It offers an image (PNG: scheme name, the letter-S preview and a
+    swatch row for every can and the wall emulsion) to save or share, and a bullet list of the same
+    colours to copy. This replaces the old Copy can list button.
 
 ### Non-goals
 - No new paint brands, no saved schemes, no share links, no accounts.
@@ -74,4 +78,4 @@ remaining roles filled in.
 - Impossible pair for a given type: that type is absent from the results.
 - 200 seeded runs across random lock combinations: every lock held, fills in descending lightness,
   no can shared between fill, 3D and wall sprays, no thrown errors.
-- Browser check on a phone-width viewport: lock controls usable, cards scroll, Copy can list works.
+- Browser check on a phone-width viewport: lock controls usable, cards scroll, export image downloads and the list copies.
