@@ -48,6 +48,15 @@ remaining roles filled in.
 12. Existing rules still hold: fills in light-to-dark order; fill, 3D and wall sprays never share a can
     (the keyline may echo a fill, as it does today); keyline contrasts the wall; Maxi 600 badges, Copy can list (one list per card).
 
+### Preview
+13. Every card shows a square mock-up: a single letter S on the wall, with each role painted where it
+    goes (wall emulsion and sprays, fill as a fade or as hard blocks for clash, 3D, highlight edge,
+    accent shines, outline, keyline). It redraws with every Generate and tab change.
+
+### Defaults
+14. Default highlight is LP-101 White, never the gloss. Maxi 600 badges show on fill, 3D and wall
+    sprays only, not on highlight, outline or keyline.
+
 ### Non-goals
 - No new paint brands, no saved schemes, no share links, no accounts.
 - No new libraries or build step. It stays one static HTML file.

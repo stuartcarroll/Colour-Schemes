@@ -56,6 +56,8 @@ h1 span{color:var(--amber)}
 .tabs::-webkit-scrollbar{display:none}
 .tabs .tbtn{flex-shrink:0}
 .tbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.preview{padding:14px 16px 4px}
+.preview svg{display:block;width:100%;max-width:420px;margin:0 auto;border-radius:8px;border:1px solid var(--line)}
 .badge.lk{background:var(--amber);color:#141416}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.open{display:flex}
@@ -156,7 +158,7 @@ function familyOf(p){
 PAL.forEach(p=>{Object.assign(p,hexToHsl(p.hex));p.w=toWheel(p.h);p.fam=familyOf(p);});
 
 const byCode=code=>PAL.find(p=>p.code===code);
-const WHITE=byCode('LP-100');
+const WHITE=byCode('LP-101'); // standard white, not the gloss
 const BLACK=byCode('LP-104');
 const CHROME=byCode('LP-436');
 const chrom=PAL.filter(p=>p.s>18&&p.l>6&&p.l<95&&!METAL.includes(p.code)&&!FLUO.includes(p.code)&&!BLACKS.includes(p.code)&&p.code!=='LP-100'&&p.code!=='LP-101');
@@ -167,7 +169,8 @@ const POOLS={};
 function famPool(fam){
   if(POOLS[fam])return POOLS[fam];
   const seen=new Set();
-  const pool=PAL.filter(p=>{
+  const gloss=p=>/gloss/i.test(p.name)?1:0;
+  const pool=PAL.slice().sort((a,b)=>gloss(a)-gloss(b)).filter(p=>{
     if(p.fam!==fam||METAL.includes(p.code)||FLUO.includes(p.code))return false;
     if(NEUTRAL_FAMS.includes(fam)){if(seen.has(p.hex))return false;seen.add(p.hex);}
     return true;
@@ -182,7 +185,9 @@ function makeRng(seed){ // mulberry32, for repeatable tests
   let a=seed>>>0;
   return function(){a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
 }
-function nearP(pool,hue,spread,minL,maxL){return pool.filter(p=>(pool.neutral||hueDist(p.w,hue)<=spread)&&p.l>=minL&&p.l<=maxL);}
+// Scheme relationships are measured on the wheel; "same hue" is judged by eye (HSL), because the
+// painter's wheel squeezes green-to-blue into a narrow arc.
+function nearP(pool,hue,spread,minL,maxL){const h=fromWheel(hue);return pool.filter(p=>(pool.neutral||hueDist(p.h,h)<=spread)&&p.l>=minL&&p.l<=maxL);}
 function spaced(cands,n){ // n colours spread across lightness, light -> dark
   const c=[...cands].sort((a,b)=>b.l-a.l);
   if(c.length<=n)return c;
@@ -463,8 +468,9 @@ const locks={};
 const $=id=>document.getElementById(id);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 
-function swHtml(p){
-  const mx=p.maxiAvail?'<span class="badge">MAXI 600 AVAIL.</span>':'';
+// Maxi 600 badge only where a big can makes sense (fill, 3D, wall), never on detail colours.
+function swHtml(p,maxi){
+  const mx=maxi===true&&p.maxiAvail?'<span class="badge">MAXI 600 AVAIL.</span>':'';
   return `<div class="sw"><div class="chip" style="background:${p.hex}"></div><div><div class="sw-name">${p.name} ${mx}</div><div class="sw-code">${p.code} · ${p.hex}</div></div></div>`;
 }
 function canList(s){
@@ -473,19 +479,50 @@ function canList(s){
     'OUTLINE: '+s.outline.code+' '+s.outline.name,'KEYLINE: '+s.key.code+' '+s.key.name,
     'BG EMULSION: match '+s.em,...s.sprays.map(p=>'BG SPRAY: '+p.code+' '+p.name)].join('\n');
 }
+// Mock-up of the scheme on a wall: one letter S with every role painted where it would go.
+function previewSvg(s){
+  const T=`x="200" y="302" text-anchor="middle" font-family="'Archivo Black',Impact,'Arial Black',sans-serif" font-size="300"`;
+  const clash=s.type==='clash';
+  let cols=s.fill.map(p=>p.hex);
+  if(clash&&cols.length===4)cols=[cols[0],cols[2],cols[1],cols[3]]; // alternate the two families
+  const n=cols.length;
+  const stops=clash
+    ?cols.map((c,i)=>`<stop offset="${i/n}" stop-color="${c}"/><stop offset="${(i+1)/n}" stop-color="${c}"/>`).join('')
+    :cols.map((c,i)=>`<stop offset="${n>1?i/(n-1):0}" stop-color="${c}"/>`).join('');
+  const spots=[[80,90,190],[330,170,170],[170,350,190]];
+  const sprayDefs=s.sprays.slice(0,3).map((p,i)=>`<radialGradient id="pb${i}"><stop offset="0" stop-color="${p.hex}" stop-opacity=".9"/><stop offset="1" stop-color="${p.hex}" stop-opacity="0"/></radialGradient>`).join('');
+  const sprays=s.sprays.slice(0,3).map((p,i)=>`<circle cx="${spots[i][0]}" cy="${spots[i][1]}" r="${spots[i][2]}" fill="url(#pb${i})"/>`).join('');
+  const D=24,d3=s.d3[0].hex,ol=s.outline.hex,key=s.key.hex,hi=s.hi[0].hex,shine=(s.acc[0]||s.hi[0]).hex;
+  let keyL='',olL='',d3L='';
+  for(let k=0;k<=D;k+=3){
+    keyL+=`<text ${T} transform="translate(${k},${k})" fill="${key}" stroke="${key}" stroke-width="26" stroke-linejoin="round">S</text>`;
+    olL+=`<text ${T} transform="translate(${k},${k})" fill="${ol}" stroke="${ol}" stroke-width="11" stroke-linejoin="round">S</text>`;
+  }
+  for(let k=D;k>=1;k--)d3L+=`<text ${T} transform="translate(${k},${k})" fill="${d3}" stroke="${d3}" stroke-width="1">S</text>`;
+  const star=(x,y,r)=>`<path d="M${x},${y-r}Q${x},${y} ${x+r},${y}Q${x},${y} ${x},${y+r}Q${x},${y} ${x-r},${y}Q${x},${y} ${x},${y-r}Z" fill="${shine}" stroke="${ol}" stroke-width="1.5"/>`;
+  return `<svg viewBox="0 0 400 400" role="img" aria-label="Preview of the scheme on a letter S">
+  <defs><linearGradient id="pf" x1="0" y1="0" x2="0" y2="1">${stops}</linearGradient>${sprayDefs}<clipPath id="pc"><text ${T}>S</text></clipPath></defs>
+  <rect width="400" height="400" fill="${s.em}"/>${sprays}
+  ${keyL}${olL}${d3L}
+  <text ${T} fill="${hi}" stroke="${ol}" stroke-width="11" stroke-linejoin="round" paint-order="stroke">S</text>
+  <g clip-path="url(#pc)"><text ${T} transform="translate(6,7)" fill="url(#pf)">S</text></g>
+  ${star(268,118,20)}${star(140,214,13)}
+  </svg>`;
+}
 function cardHtml(s,i){
   const lk=r=>s.locked[r]?' <span class="badge lk">LOCKED</span>':'';
   const strip=[...s.fill,...s.d3].map(p=>`<div style="background:${p.hex}"></div>`).join('');
   return `<div class="card show"><div class="strip">${strip}</div>
   <div class="card-head"><h2>${s.title}</h2><p>${s.desc}</p></div>
-  <div class="role"><div class="role-label">${s.fillNote}${lk('fill')}</div>${s.fill.map(swHtml).join('')}</div>
-  <div class="role"><div class="role-label">3D${lk('d3')}</div>${s.d3.map(swHtml).join('')}</div>
-  <div class="role"><div class="role-label">Highlight${s.acc.length?' / accent':''}${lk('highlight')}</div>${[...s.hi,...s.acc].map(swHtml).join('')}</div>
+  <div class="preview">${previewSvg(s)}</div>
+  <div class="role"><div class="role-label">${s.fillNote}${lk('fill')}</div>${s.fill.map(p=>swHtml(p,true)).join('')}</div>
+  <div class="role"><div class="role-label">3D${lk('d3')}</div>${s.d3.map(p=>swHtml(p,true)).join('')}</div>
+  <div class="role"><div class="role-label">Highlight${s.acc.length?' / accent':''}${lk('highlight')}</div>${[...s.hi,...s.acc].map(p=>swHtml(p)).join('')}</div>
   <div class="role"><div class="role-label">Outline${lk('outline')}</div>${swHtml(s.outline)}</div>
   <div class="role"><div class="role-label">Keyline${lk('keyline')}</div>${swHtml(s.key)}</div>
   <div class="role"><div class="role-label">Background${lk('background')}</div>
     <div class="sw"><div class="chip" style="background:${s.em}"></div><div><div class="sw-name">${s.emLabel} <span class="badge em">EMULSION BASE</span></div><div class="sw-code">match to ${s.em} at trade counter</div></div></div>
-    ${s.sprays.map(swHtml).join('')}
+    ${s.sprays.map(p=>swHtml(p,true)).join('')}
   </div>
   <div class="card-foot">${s.tip}</div>
   <button class="copy" data-i="${i}">Copy can list</button></div>`;
