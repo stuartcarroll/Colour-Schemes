@@ -1,0 +1,7 @@
+{
+  // Deploys to the existing Worker behind schemes.stuc.dev
+  "name": "loop-schemes",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "schemes.stuc.dev", "custom_domain": true }]
+}

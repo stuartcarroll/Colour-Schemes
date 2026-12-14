@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loop Scheme Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--wall:#141416;--card:#1e1e21;--line:#2c2c30;--ink:#efece6;--dim:#9a978f;--amber:#F9B300}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--wall);background-image:radial-gradient(circle at 20% 10%,rgba(255,255,255,.03),transparent 40%);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;padding:24px 16px 60px}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-family:'Archivo Black',sans-serif;font-size:clamp(1.5rem,5vw,2.2rem);text-transform:uppercase;line-height:1.05}
+h1 span{color:var(--amber)}
+.sub{color:var(--dim);font-size:.9rem;margin:6px 0 18px}
+.types{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tbtn{font-family:'Space Grotesk';font-weight:700;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;background:var(--card);color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:8px 14px;cursor:pointer}
+.tbtn.active{color:#141416;background:var(--amber);border-color:var(--amber)}
+.actions{display:flex;gap:10px;margin-bottom:20px}
+.go{flex:1;font-family:'Archivo Black',sans-serif;font-size:1rem;text-transform:uppercase;letter-spacing:.04em;background:var(--amber);color:#141416;border:none;border-radius:8px;padding:14px;cursor:pointer}
+.go:active{transform:translateY(1px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:none}
+.card.show{display:block}
+.strip{display:flex;height:52px}
+.strip div{flex:1}
+.card-head{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.card-head h2{font-family:'Archivo Black',sans-serif;font-size:1rem;text-transform:uppercase;letter-spacing:.03em}
+.card-head p{color:var(--dim);font-size:.8rem;margin-top:4px;line-height:1.45}
+.role{padding:11px 16px 3px}
+.role-label{font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
+.sw{display:flex;align-items:center;gap:11px;margin-bottom:6px}
+.chip{width:70px;height:38px;border-radius:6px;flex-shrink:0;border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.sw-name{font-weight:700;font-size:.88rem}
+.sw-code{color:var(--dim);font-size:.74rem;margin-top:1px}
+.badge{display:inline-block;font-size:.58rem;font-weight:700;letter-spacing:.08em;padding:2px 6px;border-radius:4px;background:#33322e;color:var(--amber);margin-left:6px;vertical-align:middle}
+.badge.em{background:#2a2f33;color:#93d5f5}
+.card-foot{padding:10px 16px 14px;color:var(--dim);font-size:.76rem;border-top:1px dashed var(--line);margin-top:6px;line-height:1.45}
+.copy{margin:0 16px 16px;width:calc(100% - 32px);background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:10px;font-family:inherit;font-weight:700;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.copy:active{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Loop scheme <span>generator</span></h1>
+<p class="sub">Pick a type, hit generate. Every scheme uses real Loop 400&nbsp;ml cans, value-ordered fills, and a full piece plan: fill, 3D, highlight, outline, keyline, background.</p>
+<div class="types" id="types"></div>
+<div class="actions"><button class="go" id="go">Generate</button></div>
+<div class="card" id="card"></div>
+</div>
+<script>
+const PAL = [{"code":"LP-100","name":"White Gloss","hex":"#FFFFFF","maxiAvail":true},{"code":"LP-101","name":"White","hex":"#FFFFFF","maxiAvail":true},{"code":"LP-103","name":"Black Matt","hex":"#232124","maxiAvail":false},{"code":"LP-104","name":"Black","hex":"#1A171B","maxiAvail":false},{"code":"LP-105","name":"Black Gloss","hex":"#000000","maxiAvail":true},{"code":"LP-106","name":"Madrid","hex":"#FBF193","maxiAvail":true},{"code":"LP-107","name":"Barcelona","hex":"#FFEC65","maxiAvail":false},{"code":"LP-108","name":"Valencia","hex":"#FFDD00","maxiAvail":true},{"code":"LP-109","name":"Sevilla","hex":"#FDCE07","maxiAvail":false},{"code":"LP-110","name":"Malaga","hex":"#F9B300","maxiAvail":false},{"code":"LP-120","name":"Amsterdam","hex":"#F3991B","maxiAvail":false},{"code":"LP-121","name":"Haarlem","hex":"#E78010","maxiAvail":false},{"code":"LP-122","name":"Utrecht","hex":"#EC6F07","maxiAvail":false},{"code":"LP-123","name":"Rotterdam","hex":"#BB4914","maxiAvail":false},{"code":"LP-124","name":"Eindhoven","hex":"#FEDCA3","maxiAvail":false},{"code":"LP-125","name":"Breda","hex":"#F8B14C","maxiAvail":false},{"code":"LP-126","name":"Helmond","hex":"#F2921F","maxiAvail":false},{"code":"LP-127","name":"Rosendhal","hex":"#EB6D0F","maxiAvail":true},{"code":"LP-128","name":"Arnhem","hex":"#E75811","maxiAvail":false},{"code":"LP-129","name":"Tilburg","hex":"#E04D14","maxiAvail":false},{"code":"LP-130","name":"Oss","hex":"#E24415","maxiAvail":false},{"code":"LP-131","name":"Brussels","hex":"#FF3300","maxiAvail":false},{"code":"LP-136","name":"Manchester","hex":"#E33617","maxiAvail":false},{"code":"LP-137","name":"Liverpool","hex":"#D33118","maxiAvail":true},{"code":"LP-138","name":"Newcastle","hex":"#BE2C1C","maxiAvail":false},{"code":"LP-139","name":"York","hex":"#A6241C","maxiAvail":false},{"code":"LP-140","name":"Leeds","hex":"#7B1417","maxiAvail":true},{"code":"LP-141","name":"Cambridge","hex":"#4E0F0F","maxiAvail":false},{"code":"LP-142","name":"Derby","hex":"#E8586D","maxiAvail":false},{"code":"LP-143","name":"Bristol","hex":"#E53049","maxiAvail":false},{"code":"LP-144","name":"Brighton","hex":"#DA0531","maxiAvail":false},{"code":"LP-145","name":"Oxford","hex":"#963034","maxiAvail":false},{"code":"LP-146","name":"London","hex":"#330000","maxiAvail":false},{"code":"LP-147","name":"Birmingham","hex":"#FF6699","maxiAvail":false},{"code":"LP-148","name":"Nottingham","hex":"#EF7C71","maxiAvail":false},{"code":"LP-149","name":"Warsaw","hex":"#B50156","maxiAvail":false},{"code":"LP-150","name":"Dublin","hex":"#FAEDE2","maxiAvail":false},{"code":"LP-151","name":"Galway","hex":"#F5B9A6","maxiAvail":false},{"code":"LP-152","name":"Dundalk","hex":"#EE847F","maxiAvail":true},{"code":"LP-153","name":"Waterford","hex":"#BD4140","maxiAvail":false},{"code":"LP-154","name":"Limerick","hex":"#F8CBCD","maxiAvail":false},{"code":"LP-155","name":"Swords","hex":"#E7A4A9","maxiAvail":false},{"code":"LP-156","name":"Cork","hex":"#8F443C","maxiAvail":false},{"code":"LP-157","name":"Sligo","hex":"#CC727C","maxiAvail":false},{"code":"LP-158","name":"Faro","hex":"#F4B2C1","maxiAvail":false},{"code":"LP-159","name":"Beja","hex":"#F095A7","maxiAvail":false},{"code":"LP-160","name":"Coimbra","hex":"#E85A82","maxiAvail":false},{"code":"LP-161","name":"Porto","hex":"#C63D65","maxiAvail":true},{"code":"LP-162","name":"Amadora","hex":"#9E174F","maxiAvail":false},{"code":"LP-163","name":"Lisboa","hex":"#88072F","maxiAvail":false},{"code":"LP-164","name":"Thessaloniki","hex":"#660033","maxiAvail":false},{"code":"LP-180","name":"Vilnius","hex":"#CCCCFF","maxiAvail":false},{"code":"LP-181","name":"Kalmar","hex":"#C9A7CB","maxiAvail":false},{"code":"LP-182","name":"Malmo","hex":"#AD83AF","maxiAvail":true},{"code":"LP-183","name":"Goteborg","hex":"#8B5D8E","maxiAvail":false},{"code":"LP-184","name":"Mora","hex":"#591861","maxiAvail":true},{"code":"LP-185","name":"Falun","hex":"#320939","maxiAvail":false},{"code":"LP-186","name":"Stockholm","hex":"#EFD1CF","maxiAvail":false},{"code":"LP-187","name":"Helsinki","hex":"#ECC0BE","maxiAvail":false},{"code":"LP-188","name":"Oulu","hex":"#D78A8C","maxiAvail":false},{"code":"LP-189","name":"Oslo","hex":"#AB5265","maxiAvail":false},{"code":"LP-190","name":"Copenhagen","hex":"#5B0E45","maxiAvail":false},{"code":"LP-191","name":"Moss","hex":"#6D2C75","maxiAvail":false},{"code":"LP-192","name":"Skagen","hex":"#600D20","maxiAvail":false},{"code":"LP-193","name":"Riga","hex":"#663366","maxiAvail":false},{"code":"LP-194","name":"Tallinn","hex":"#330033","maxiAvail":false},{"code":"LP-199","name":"Monaco","hex":"#93D5F5","maxiAvail":false},{"code":"LP-200","name":"Paris","hex":"#CEE6EC","maxiAvail":false},{"code":"LP-201","name":"Nancy","hex":"#A4CAD9","maxiAvail":false},{"code":"LP-202","name":"Strasbourg","hex":"#7CB3CD","maxiAvail":false},{"code":"LP-203","name":"Mets","hex":"#3E8EB7","maxiAvail":false},{"code":"LP-204","name":"Lens","hex":"#1E74A7","maxiAvail":true},{"code":"LP-205","name":"Lille","hex":"#004A7C","maxiAvail":false},{"code":"LP-206","name":"Rennes","hex":"#003361","maxiAvail":false},{"code":"LP-207","name":"Calais","hex":"#142754","maxiAvail":false},{"code":"LP-208","name":"Brest","hex":"#0E1A45","maxiAvail":true},{"code":"LP-209","name":"Bordeaux","hex":"#B9CED6","maxiAvail":false},{"code":"LP-210","name":"Nantes","hex":"#77A5BF","maxiAvail":false},{"code":"LP-211","name":"Grenobles","hex":"#5188A4","maxiAvail":false},{"code":"LP-212","name":"Lyon","hex":"#004868","maxiAvail":false},{"code":"LP-213","name":"Marseille","hex":"#C9DBE9","maxiAvail":false},{"code":"LP-214","name":"Nimes","hex":"#B1C4D4","maxiAvail":false},{"code":"LP-215","name":"Monpellier","hex":"#7C97B4","maxiAvail":false},{"code":"LP-216","name":"Toulouse","hex":"#4F6D91","maxiAvail":false},{"code":"LP-217","name":"Nice","hex":"#0E2D52","maxiAvail":false},{"code":"LP-218","name":"Ajaccio","hex":"#1F2A44","maxiAvail":false},{"code":"LP-219","name":"Taverny","hex":"#336699","maxiAvail":false},{"code":"LP-220","name":"Geneva","hex":"#003366","maxiAvail":false},{"code":"LP-221","name":"Basel","hex":"#1D327B","maxiAvail":false},{"code":"LP-222","name":"Athens","hex":"#004155","maxiAvail":false},{"code":"LP-223","name":"Limassol","hex":"#1D2E3F","maxiAvail":false},{"code":"LP-248","name":"San Marino","hex":"#004553","maxiAvail":false},{"code":"LP-249","name":"Como","hex":"#99CCCC","maxiAvail":false},{"code":"LP-250","name":"Torino","hex":"#BBDFD8","maxiAvail":false},{"code":"LP-251","name":"Milano","hex":"#61BEBC","maxiAvail":false},{"code":"LP-252","name":"Bergamo","hex":"#13A9A1","maxiAvail":true},{"code":"LP-253","name":"Brescia","hex":"#007B77","maxiAvail":false},{"code":"LP-254","name":"Venezia","hex":"#005155","maxiAvail":false},{"code":"LP-255","name":"Bolzano","hex":"#002E28","maxiAvail":false},{"code":"LP-256","name":"Piacenza","hex":"#D2E8D6","maxiAvail":false},{"code":"LP-257","name":"Parma","hex":"#9ACB9E","maxiAvail":false},{"code":"LP-258","name":"Modena","hex":"#71B26D","maxiAvail":false},{"code":"LP-259","name":"Reggio Emilia","hex":"#438B51","maxiAvail":false},{"code":"LP-260","name":"Bologna","hex":"#1E5142","maxiAvail":false},{"code":"LP-261","name":"Ferrara","hex":"#163B2B","maxiAvail":false},{"code":"LP-262","name":"La Spezia","hex":"#D8DF74","maxiAvail":false},{"code":"LP-263","name":"Pisa","hex":"#C1D678","maxiAvail":false},{"code":"LP-264","name":"Prato","hex":"#B6CA70","maxiAvail":false},{"code":"LP-265","name":"Lucca","hex":"#86B54B","maxiAvail":true},{"code":"LP-266","name":"Firenze","hex":"#4E9825","maxiAvail":false},{"code":"LP-267","name":"Siena","hex":"#638234","maxiAvail":false},{"code":"LP-268","name":"Livorno","hex":"#224A1E","maxiAvail":false},{"code":"LP-269","name":"Perugia","hex":"#183419","maxiAvail":true},{"code":"LP-270","name":"Sassari","hex":"#DCE3D1","maxiAvail":false},{"code":"LP-271","name":"Cagliari","hex":"#BFCDB2","maxiAvail":false},{"code":"LP-272","name":"Messina","hex":"#8E9E75","maxiAvail":false},{"code":"LP-273","name":"Catania","hex":"#2D4823","maxiAvail":false},{"code":"LP-274","name":"Palermo","hex":"#29341B","maxiAvail":false},{"code":"LP-275","name":"Roma","hex":"#EBE886","maxiAvail":false},{"code":"LP-276","name":"Morimondo","hex":"#E5E14C","maxiAvail":false},{"code":"LP-277","name":"Napoli","hex":"#DAD627","maxiAvail":false},{"code":"LP-278","name":"Salerno","hex":"#B9CD28","maxiAvail":false},{"code":"LP-279","name":"Foggia","hex":"#9FA72D","maxiAvail":false},{"code":"LP-280","name":"Bari","hex":"#725F1D","maxiAvail":false},{"code":"LP-281","name":"Catanzaro","hex":"#534A19","maxiAvail":false},{"code":"LP-299","name":"Istanbul","hex":"#C0B561","maxiAvail":false},{"code":"LP-300","name":"Zagreb","hex":"#F4EDB3","maxiAvail":false},{"code":"LP-301","name":"Bratislava","hex":"#DDD491","maxiAvail":false},{"code":"LP-302","name":"Bucarest","hex":"#CBBF5C","maxiAvail":false},{"code":"LP-303","name":"Budapest","hex":"#AA8413","maxiAvail":false},{"code":"LP-304","name":"Praga","hex":"#917022","maxiAvail":false},{"code":"LP-305","name":"Belgrade","hex":"#5C4826","maxiAvail":false},{"code":"LP-306","name":"Vienna","hex":"#F6E4C2","maxiAvail":false},{"code":"LP-307","name":"Krems","hex":"#DDC69E","maxiAvail":false},{"code":"LP-308","name":"Linz","hex":"#D3A96B","maxiAvail":false},{"code":"LP-309","name":"Wels","hex":"#8A5623","maxiAvail":false},{"code":"LP-310","name":"Salzburg","hex":"#6D4B2A","maxiAvail":false},{"code":"LP-311","name":"Graz","hex":"#543B25","maxiAvail":false},{"code":"LP-312","name":"Baden","hex":"#2B1307","maxiAvail":false},{"code":"LP-313","name":"Berlin","hex":"#F0D0B1","maxiAvail":false},{"code":"LP-314","name":"Hamburg","hex":"#EAA77D","maxiAvail":false},{"code":"LP-315","name":"Bremen","hex":"#EFA368","maxiAvail":false},{"code":"LP-316","name":"Hannover","hex":"#D56112","maxiAvail":false},{"code":"LP-317","name":"Dortmund","hex":"#A55520","maxiAvail":false},{"code":"LP-318","name":"Halle","hex":"#613B23","maxiAvail":false},{"code":"LP-319","name":"Munchen","hex":"#F8E3CC","maxiAvail":false},{"code":"LP-320","name":"Stuttgart","hex":"#D4B99C","maxiAvail":false},{"code":"LP-321","name":"Nurnberg","hex":"#AC825D","maxiAvail":false},{"code":"LP-322","name":"Mainz","hex":"#7B3F2C","maxiAvail":false},{"code":"LP-323","name":"Frankfurt","hex":"#6F4629","maxiAvail":false},{"code":"LP-324","name":"Bonn","hex":"#775135","maxiAvail":false},{"code":"LP-325","name":"Koln","hex":"#3B1612","maxiAvail":false},{"code":"LP-326","name":"Leipzig","hex":"#CC6633","maxiAvail":false},{"code":"LP-327","name":"Innsbruck","hex":"#B59253","maxiAvail":false},{"code":"LP-328","name":"Duesseldorf","hex":"#522A00","maxiAvail":false},{"code":"LP-329","name":"Bern","hex":"#8C5B34","maxiAvail":false},{"code":"LP-330","name":"Zurich","hex":"#C4763F","maxiAvail":false},{"code":"LP-340","name":"Los Angeles","hex":"#ECE9E1","maxiAvail":false},{"code":"LP-341","name":"San Diego","hex":"#CCC9C1","maxiAvail":false},{"code":"LP-342","name":"San Jose","hex":"#BDB9B0","maxiAvail":false},{"code":"LP-343","name":"San Francisco","hex":"#A9A5A0","maxiAvail":true},{"code":"LP-344","name":"Oakland","hex":"#7E7970","maxiAvail":false},{"code":"LP-345","name":"Sacramento","hex":"#5A5551","maxiAvail":false},{"code":"LP-346","name":"Long Beach","hex":"#444342","maxiAvail":false},{"code":"LP-347","name":"Houston","hex":"#E5D4C5","maxiAvail":false},{"code":"LP-348","name":"San Antonio","hex":"#D1B4A2","maxiAvail":false},{"code":"LP-349","name":"Dallas","hex":"#9F7D74","maxiAvail":false},{"code":"LP-350","name":"Austin","hex":"#5F4444","maxiAvail":false},{"code":"LP-351","name":"El Paso","hex":"#403439","maxiAvail":false},{"code":"LP-352","name":"New York","hex":"#D7D8D7","maxiAvail":false},{"code":"LP-353","name":"Boston","hex":"#C2C3C9","maxiAvail":false},{"code":"LP-354","name":"Chicago","hex":"#ABAAB4","maxiAvail":false},{"code":"LP-355","name":"Philly","hex":"#666177","maxiAvail":false},{"code":"LP-356","name":"Washington","hex":"#3A3740","maxiAvail":false},{"code":"LP-357","name":"Miami","hex":"#D8D5C2","maxiAvail":false},{"code":"LP-358","name":"Orlando","hex":"#B8B39E","maxiAvail":false},{"code":"LP-359","name":"Tampa","hex":"#9B937B","maxiAvail":false},{"code":"LP-360","name":"Jacksonville","hex":"#76685C","maxiAvail":false},{"code":"LP-361","name":"Key West","hex":"#564C42","maxiAvail":false},{"code":"LP-362","name":"Fort Myers","hex":"#382E2C","maxiAvail":false},{"code":"LP-363","name":"Seattle","hex":"#D8CCC1","maxiAvail":false},{"code":"LP-364","name":"Portland","hex":"#B6A18B","maxiAvail":false},{"code":"LP-365","name":"Las Vegas","hex":"#8C7464","maxiAvail":false},{"code":"LP-366","name":"Detroit","hex":"#644E41","maxiAvail":false},{"code":"LP-367","name":"Baltimore","hex":"#453536","maxiAvail":false},{"code":"LP-368","name":"Indianapolis","hex":"#666666","maxiAvail":false},{"code":"LP-370","name":"Melbourne","hex":"#F8C8B7","maxiAvail":false},{"code":"LP-371","name":"Sydnay","hex":"#DEAA9A","maxiAvail":false},{"code":"LP-372","name":"Brisbane","hex":"#CF9684","maxiAvail":false},{"code":"LP-373","name":"Christchurch","hex":"#B4857B","maxiAvail":false},{"code":"LP-374","name":"Wellington","hex":"#8B554C","maxiAvail":false},{"code":"LP-375","name":"Moscow","hex":"#FFA38B","maxiAvail":false},{"code":"LP-376","name":"St. Petersburg","hex":"#FF8D6D","maxiAvail":false},{"code":"LP-377","name":"Krasnodar","hex":"#FF6A39","maxiAvail":false},{"code":"LP-378","name":"Dubai","hex":"#89C275","maxiAvail":false},{"code":"LP-379","name":"Sao Paulo","hex":"#1652A1","maxiAvail":false},{"code":"LP-380","name":"Santiago","hex":"#EA4890","maxiAvail":false},{"code":"LP-400","name":"Silver","hex":"#BEC2C5","maxiAvail":false},{"code":"LP-401","name":"Gold","hex":"#D5A940","maxiAvail":false},{"code":"LP-402","name":"Copper","hex":"#AA6255","maxiAvail":false},{"code":"LP-409","name":"Fluo Blue","hex":"#006699","maxiAvail":false},{"code":"LP-410","name":"Fluo Yellow","hex":"#FFED00","maxiAvail":false},{"code":"LP-411","name":"Fluo Orange","hex":"#F08A00","maxiAvail":false},{"code":"LP-412","name":"Fluo Red","hex":"#E53517","maxiAvail":false},{"code":"LP-413","name":"Fluo Pink","hex":"#E30045","maxiAvail":false},{"code":"LP-414","name":"Fluo Green","hex":"#57AB27","maxiAvail":false},{"code":"LP-435","name":"Asphalt","hex":"#000000","maxiAvail":true},{"code":"LP-436","name":"Chrome","hex":"#BEC2C5","maxiAvail":false},{"code":"LP-438","name":"Asphalt","hex":"#000000","maxiAvail":true},{"code":"LP-440","name":"Gold","hex":"#D5A940","maxiAvail":false},{"code":"LP-450","name":"Dolly Noire","hex":"#000000","maxiAvail":true},{"code":"LP-500","name":"Neon Green","hex":"#FFFF99","maxiAvail":false}];
+
+function hexToHsl(hex){
+  const r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0,l=(mx+mn)/2;
+  if(mx!==mn){const d=mx-mn;s=l>0.5?d/(2-mx-mn):d/(mx+mn);
+    switch(mx){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;default:h=(r-g)/d+4;}h*=60;}
+  return {h,s:s*100,l:l*100};
+}
+function hslToHex(h,s,l){
+  s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l);
+  const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
+  const to=x=>Math.round(x*255).toString(16).padStart(2,'0');
+  return ('#'+to(f(0))+to(f(8))+to(f(4))).toUpperCase();
+}
+PAL.forEach(p=>Object.assign(p,hexToHsl(p.hex)));
+
+const METAL=['LP-400','LP-401','LP-402','LP-436','LP-440'];
+const FLUO=['LP-410','LP-411','LP-412','LP-413','LP-414','LP-409','LP-500'];
+const BLACKS=['LP-103','LP-104','LP-105','LP-450','LP-438','LP-435','LP-416'];
+const WHITE=PAL.find(p=>p.code==='LP-100');
+const BLACK=PAL.find(p=>p.code==='LP-104');
+
+const chrom=PAL.filter(p=>p.s>18&&p.l>6&&p.l<95&&!METAL.includes(p.code)&&!FLUO.includes(p.code)&&!BLACKS.includes(p.code)&&p.code!=='LP-100'&&p.code!=='LP-101');
+const neutrals=PAL.filter(p=>p.s<=18&&!METAL.includes(p.code)&&!FLUO.includes(p.code));
+const fluos=PAL.filter(p=>FLUO.includes(p.code)&&p.code!=='LP-438');
+
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+function hueDist(a,b){const d=Math.abs(a-b)%360;return d>180?360-d:d;}
+function near(hue,spread,minL=0,maxL=100){return chrom.filter(p=>hueDist(p.h,hue)<=spread&&p.l>=minL&&p.l<=maxL);}
+function spaced(cands,n){ // pick n colours spread across lightness, light->dark
+  const c=[...cands].sort((a,b)=>b.l-a.l);
+  if(c.length<=n)return c;
+  const out=[],used=new Set();
+  for(let i=0;i<n;i++){
+    const target=c[0].l-(c[0].l-c[c.length-1].l)*(i/(n-1||1));
+    let best=null,bd=1e9;
+    c.forEach(p=>{if(!used.has(p.code)){const d=Math.abs(p.l-target);if(d<bd){bd=d;best=p;}}});
+    if(best){out.push(best);used.add(best.code);}
+  }
+  return out.sort((a,b)=>b.l-a.l);
+}
+function fillAt(hue,count){
+  let spread=22,c=near(hue,spread,18,94);
+  while(c.length<count+1&&spread<45){spread+=6;c=near(hue,spread,15,94);}
+  return spaced(c,count);
+}
+function darkAt(hue){
+  let spread=25,c=near(hue,spread,0,38);
+  while(c.length<1&&spread<60){spread+=8;c=near(hue,spread,0,42);}
+  c.sort((a,b)=>a.l-b.l);
+  return c.length?c[rnd(Math.min(2,c.length))]:BLACK;
+}
+function lightAt(hue){
+  let spread=30,c=near(hue,spread,72,96);
+  while(c.length<1&&spread<70){spread+=10;c=near(hue,spread,68,96);}
+  return c.length?pick(c):WHITE;
+}
+function bgSprays(hue,dark){
+  const lo=dark?[4,40]:[55,95];
+  let spread=28,c=near(hue,spread,lo[0],lo[1]);
+  while(c.length<3&&spread<55){spread+=8;c=near(hue,spread,lo[0],lo[1]);}
+  const s=spaced(c,3);
+  if(s.length<3){neutrals.filter(p=>dark?p.l<45:p.l>55).slice(0,3-s.length).forEach(p=>s.push(p));}
+  return s;
+}
+function emulsion(hue,dark){
+  return dark?hslToHex(hue,30,12):hslToHex(hue,25,90);
+}
+
+const TYPES=[
+ {id:'analogous',label:'Analogous'},
+ {id:'complementary',label:'Complementary'},
+ {id:'split',label:'Split-comp'},
+ {id:'triadic',label:'Triadic'},
+ {id:'mono',label:'Mono + accent'},
+ {id:'route',label:'Multi-hue fade'},
+ {id:'clash',label:'Hard-break clash'},
+ {id:'shuffle',label:'🎲 Surprise me'},
+];
+let active='shuffle';
+
+function build(type){
+  if(type==='shuffle')type=TYPES[rnd(TYPES.length-1)].id;
+  const base=rnd(360);
+  let fill=[],d3=[],hi=[WHITE],acc=[],key,bgHue,bgDark,tip='',title='',desc='',fillNote='Fill (light → dark fade order)';
+  if(type==='analogous'){
+    title='Analogous';desc='Neighbouring hues, deliberate light-to-dark run.';
+    fill=fillAt(base,4);d3=[darkAt(base+25)];
+    bgHue=(base+180)%360;bgDark=avg(fill)>50;
+    key=bgDark?lightAt(base):darkAt(base);
+    tip='Cool wall if the piece is warm (and vice versa) — the analogous fill glows instead of blending in.';
+  }else if(type==='complementary'){
+    title='Complementary';desc='Fill one side of the wheel, 3D from the direct opposite.';
+    fill=fillAt(base,3);const opp=(base+180)%360;d3=[darkAt(opp)];
+    bgHue=opp;bgDark=false;
+    key=fill[fill.length-1];
+    tip='Keyline echoes the fill so the complementary clash works twice — piece vs 3D, keyline vs wall.';
+  }else if(type==='split'){
+    title='Split-complementary';desc="Fill at one hue; 3D and accent from the opposite hue's two neighbours.";
+    fill=fillAt(base,3);d3=[darkAt(base+150)];acc=[midAt(base+210)];
+    bgHue=base;bgDark=avg(fill)>45;
+    key=darkAt(base+150+180)||BLACK;key=bgDark?lightAt(base+210):darkAt(base);
+    tip='Accent only on shines and force fields — it is the split, not a fill colour.';
+  }else if(type==='triadic'){
+    title='Triadic';desc='Three hues evenly spaced. One dominates the fill, one owns the 3D, one stays rare.';
+    fill=fillAt(base,3);d3=[darkAt(base+120)];acc=[midAt(base+240)];
+    bgHue=base+120;bgDark=true;
+    key=lightAt(base);
+    tip='Equal thirds fight each other — keep the accent to three shines max.';
+  }else if(type==='mono'){
+    title='Mono + accent';desc='One hue in four values, one loud accent reserved for highlights.';
+    fill=fillAt(base,4);d3=[darkAt(base)];acc=[pick(fluos)];
+    bgHue=base;bgDark=true;
+    key=acc[0];
+    tip='The accent only works if it is rare — keyline and a few shines, never a fourth fill.';
+  }else if(type==='route'){
+    title='Multi-hue fade';desc='Different hues routed around the wheel — never jumping across it.';
+    const dir=Math.random()<.5?1:-1,steps=3+rnd(2);
+    for(let i=0;i<steps;i++){
+      const hue=(base+dir*i*35+360)%360;
+      const cands=near(hue,20,15,95).filter(p=>!fill.some(f=>f.code===p.code));
+      if(cands.length){cands.sort((a,b)=>b.l-a.l);
+        const want=85-(70*i/(steps-1));let best=cands[0],bd=1e9;
+        cands.forEach(p=>{const d=Math.abs(p.l-want);if(d<bd){bd=d;best=p;}});
+        fill.push(best);}
+    }
+    d3=[darkAt(base+dir*(steps+1)*35)];
+    bgHue=(base+dir*(steps+2)*35+360)%360;bgDark=true;
+    key=lightAt(base);
+    tip='Fade in the listed order only — skipping a step on the wheel is what makes mud.';
+  }else{ // clash
+    title='Hard-break clash';desc='Two opposing families — no fading, clean cut lines between blocks.';
+    fillNote='Fill (blocks — alternate light/dark, ~70/30 split)';
+    const oppo=(base+160+rnd(50))%360;
+    const a=spaced(near(base,25,20,90),2),b=spaced(near(oppo,25,20,90),2);
+    fill=[...a,...b];
+    d3=[darkAt(base+80)];acc=[Math.random()<.4?PAL.find(p=>p.code==='LP-436')||WHITE:WHITE];
+    bgHue=base;bgDark=false;
+    key=b[0]||fill[0];
+    tip='Neutral-ish wall lets the clash carry everything. Black cut lines between blocks, no blends.';
+  }
+  function avg(arr){return arr.reduce((s,p)=>s+p.l,0)/arr.length;}
+  function midAt(hue){let c=near(hue,25,35,75);if(!c.length)c=near(hue,45,30,80);return c.length?pick(c):WHITE;}
+  const em=emulsion(bgHue,bgDark);
+  const sprays=bgSprays(bgHue,bgDark).filter(p=>!fill.some(f=>f.code===p.code)&&!d3.some(f=>f.code===p.code));
+  if(key&&(key.code===BLACK.code)&&!bgDark===false)key=key; // keep
+  render({title,desc,fill,fillNote,d3,hi,acc,key,em,bgDark,sprays,tip});
+}
+function avg(arr){return arr.reduce((s,p)=>s+p.l,0)/arr.length;}
+
+function swHtml(p,extra=''){
+  const mx=p.maxiAvail?'<span class="badge">MAXI 600 AVAIL.</span>':'';
+  return `<div class="sw"><div class="chip" style="background:${p.hex}"></div><div><div class="sw-name">${p.name} ${mx}${extra}</div><div class="sw-code">${p.code} · ${p.hex}</div></div></div>`;
+}
+function render(s){
+  const c=document.getElementById('card');
+  const stripCols=[...s.fill,...s.d3].map(p=>`<div style="background:${p.hex}"></div>`).join('');
+  let h=`<div class="strip">${stripCols}</div>
+  <div class="card-head"><h2>${s.title}</h2><p>${s.desc}</p></div>
+  <div class="role"><div class="role-label">${s.fillNote}</div>${s.fill.map(p=>swHtml(p)).join('')}</div>
+  <div class="role"><div class="role-label">3D</div>${s.d3.map(p=>swHtml(p)).join('')}</div>
+  <div class="role"><div class="role-label">Highlight${s.acc.length?' / accent':''}</div>${[...s.hi,...s.acc].map(p=>swHtml(p)).join('')}</div>
+  <div class="role"><div class="role-label">Outline</div>${swHtml(BLACK)}</div>
+  <div class="role"><div class="role-label">Keyline</div>${swHtml(s.key)}</div>
+  <div class="role"><div class="role-label">Background</div>
+    <div class="sw"><div class="chip" style="background:${s.em}"></div><div><div class="sw-name">${s.bgDark?'Dark':'Light'} emulsion <span class="badge em">EMULSION BASE</span></div><div class="sw-code">match to ${s.em} at trade counter</div></div></div>
+    ${s.sprays.map(p=>swHtml(p)).join('')}
+  </div>
+  <div class="card-foot">${s.tip}</div>
+  <button class="copy" id="copyBtn">Copy can list</button>`;
+  c.innerHTML=h;c.classList.add('show');
+  const all=[...s.fill.map(p=>'FILL: '+p.code+' '+p.name),...s.d3.map(p=>'3D: '+p.code+' '+p.name),
+    ...s.hi.map(p=>'HIGHLIGHT: '+p.code+' '+p.name),...s.acc.map(p=>'ACCENT: '+p.code+' '+p.name),
+    'OUTLINE: '+BLACK.code+' '+BLACK.name,'KEYLINE: '+s.key.code+' '+s.key.name,
+    'BG EMULSION: match '+s.em,...s.sprays.map(p=>'BG SPRAY: '+p.code+' '+p.name)];
+  document.getElementById('copyBtn').onclick=async()=>{
+    try{await navigator.clipboard.writeText(all.join('\n'));document.getElementById('copyBtn').textContent='Copied ✓';
+      setTimeout(()=>{const b=document.getElementById('copyBtn');if(b)b.textContent='Copy can list';},1500);}catch(e){}
+  };
+}
+
+const tdiv=document.getElementById('types');
+TYPES.forEach(t=>{
+  const b=document.createElement('button');b.className='tbtn'+(t.id===active?' active':'');b.textContent=t.label;
+  b.onclick=()=>{active=t.id;document.querySelectorAll('.tbtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');build(active);};
+  tdiv.appendChild(b);
+});
+document.getElementById('go').onclick=()=>build(active);
+build('shuffle');
+</script>
+</body>
+</html>
