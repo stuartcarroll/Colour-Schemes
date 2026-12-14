@@ -4,115 +4,127 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Loop Scheme Generator</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Archivo+Black&display=swap" rel="stylesheet">
 <style>
-:root{--wall:#141416;--card:#1e1e21;--line:#2c2c30;--ink:#efece6;--dim:#9a978f;--amber:#F9B300}
+/* Design: the page is a primed wall. Neutral grey, black ink, no accent colour, so the only colour on screen is paint.
+   One family (Archivo): condensed for labels and can names, like the print on a can; regular width for reading. */
+:root{--primer:#C4C4C1;--panel:#D8D8D5;--sheet:#E3E3E0;--line:#A2A29F;--ink:#000;--dim:#454542;--paper:#F4F4F2}
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--wall);background-image:radial-gradient(circle at 20% 10%,rgba(255,255,255,.03),transparent 40%);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;padding:24px 16px 60px}
-.wrap{max-width:640px;margin:0 auto}
-h1{font-family:'Archivo Black',sans-serif;font-size:clamp(1.5rem,5vw,2.2rem);text-transform:uppercase;line-height:1.05}
-h1 span{color:var(--amber)}
-.sub{color:var(--dim);font-size:.9rem;margin:6px 0 18px}
-.types{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-.tbtn{font-family:'Space Grotesk';font-weight:700;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;background:var(--card);color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:8px 14px;cursor:pointer}
-.tbtn.active{color:#141416;background:var(--amber);border-color:var(--amber)}
-.actions{display:flex;gap:10px;margin-bottom:20px}
-.go{flex:1;font-family:'Archivo Black',sans-serif;font-size:1rem;text-transform:uppercase;letter-spacing:.04em;background:var(--amber);color:#141416;border:none;border-radius:8px;padding:14px;cursor:pointer}
-.go:active{transform:translateY(1px)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:none}
-.card.show{display:block}
-.strip{display:flex;height:52px}
-.strip div{flex:1}
-.card-head{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
-.card-head h2{font-family:'Archivo Black',sans-serif;font-size:1rem;text-transform:uppercase;letter-spacing:.03em}
-.card-head p{color:var(--dim);font-size:.8rem;margin-top:4px;line-height:1.45}
-.role{padding:11px 16px 3px}
-.role-label{font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
-.sw{display:flex;align-items:center;gap:11px;margin-bottom:6px}
-.chip{width:70px;height:38px;border-radius:6px;flex-shrink:0;border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
-.sw-name{font-weight:700;font-size:.88rem}
-.sw-code{color:var(--dim);font-size:.74rem;margin-top:1px}
-.badge{display:inline-block;font-size:.58rem;font-weight:700;letter-spacing:.08em;padding:2px 6px;border-radius:4px;background:#33322e;color:var(--amber);margin-left:6px;vertical-align:middle}
-.badge.em{background:#2a2f33;color:#93d5f5}
-.card-foot{padding:10px 16px 14px;color:var(--dim);font-size:.76rem;border-top:1px dashed var(--line);margin-top:6px;line-height:1.45}
-.copy{margin:0 16px 16px;width:calc(100% - 32px);background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:10px;font-family:inherit;font-weight:700;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
-.copy:active{color:var(--ink)}
+body{background:var(--primer);color:var(--ink);font-family:'Archivo',system-ui,sans-serif;font-size:16px;line-height:1.45;padding:20px 16px 108px}
+button{font-family:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
+.sub{color:var(--dim);font-size:.95rem;margin:2px 0 12px}
+.link{background:none;border:none;font-size:.9rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:6px 0}
 
-.card{margin-bottom:16px}
-.locks{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 12px 10px;margin-bottom:14px}
-.locks-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
-.locks-head h3{font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
-.linkbtn{background:none;border:none;color:var(--amber);font-family:inherit;font-size:.76rem;font-weight:700;cursor:pointer;padding:2px 0}
-.lockgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.lock{display:flex;align-items:center;gap:9px;text-align:left;background:var(--wall);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);font-family:inherit;cursor:pointer;min-height:48px;min-width:0}
-.lock.on{border-color:var(--amber)}
-.dot{width:22px;height:22px;border-radius:50%;flex-shrink:0;border:1px solid rgba(255,255,255,.25);background:repeating-linear-gradient(45deg,#2c2c30 0 4px,#1e1e21 4px 8px)}
-.lt{min-width:0}
-.lt b{display:block;font-size:.8rem}
-.lt small{display:block;color:var(--dim);font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fit{color:var(--dim);font-size:.84rem;margin:-6px 0 14px;min-height:1px}
-.fit.bad{color:#ff9d8a}
-.tabs{display:none;position:sticky;top:0;z-index:5;background:var(--wall);padding:8px 0;margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:5;background:var(--primer);border-bottom:2px solid var(--ink);margin:0 -16px;padding:0 16px}
 .tabs::-webkit-scrollbar{display:none}
-.tabs .tbtn{flex-shrink:0}
-.tbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.preview{padding:14px 16px 4px}
-.preview svg{display:block;width:100%;max-width:420px;margin:0 auto;border-radius:8px;border:1px solid var(--line)}
-.xscroll{overflow-y:auto;padding-bottom:16px}
-#ximg{display:block;width:100%;max-width:360px;margin:0 auto 12px;border-radius:8px;border:1px solid var(--line);min-height:120px;background:var(--wall)}
-.xbtns{display:flex;gap:8px}
-.xbtns .anybtn{flex:1}
-#xlist{width:100%;background:var(--wall);border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);font-family:inherit;font-size:.84rem;line-height:1.5;margin-bottom:8px;resize:vertical}
-.xhint{color:var(--dim);font-size:.76rem;margin:-4px 0 12px}
-.badge.lk{background:var(--amber);color:#141416}
-.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.tab{flex-shrink:0;background:none;border:none;font-size:1.05rem;font-weight:700;font-stretch:75%;padding:12px 10px 10px;border-bottom:5px solid transparent;margin-bottom:-2px;color:var(--dim)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.tab:disabled{color:var(--line);text-decoration:line-through;cursor:not-allowed}
+.status{font-size:.9rem;color:var(--dim);margin:10px 0 0}
+.status:empty{display:none}
+.status.bad{color:var(--ink);font-weight:600}
+
+.main{margin-top:10px}
+.preview svg{display:block;width:100%;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.empty{aspect-ratio:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;border:2px dashed var(--line);border-radius:4px;color:var(--dim)}
+.about{margin:12px 0 4px}
+.about h2{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.15}
+.about p{color:var(--dim);font-size:.95rem}
+
+.group{border-top:1px solid var(--line);padding:12px 0 6px}
+.ghead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ghead h3{font-size:1.1rem;font-weight:800;font-stretch:75%}
+.gnote{color:var(--dim);font-size:.82rem;flex:1;min-width:0}
+.choose{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:none;border:1.5px solid var(--ink);border-radius:4px;font-size:.84rem;font-weight:600;padding:7px 10px;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.choose.on{background:var(--ink);color:var(--paper)}
+.row{display:flex;align-items:center;gap:12px;padding:5px 0}
+.cantop{width:46px;height:46px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle,#dcdcdc 0 6%,#111 7% 30%,var(--c) 31% 82%,#9a9d9f 83% 100%);box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.tin{width:46px;height:46px;border-radius:5px;flex-shrink:0;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.rname{flex:1;min-width:0}
+.rname b{display:block;font-size:1.15rem;font-weight:700;font-stretch:75%;line-height:1.15}
+.rname small{display:block;color:var(--dim);font-size:.86rem}
+.pin{width:44px;height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:none;border:1.5px solid var(--line);border-radius:4px;color:var(--dim)}
+.pin[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tip{border-top:1px solid var(--line);padding-top:12px;margin-top:4px;color:var(--dim);font-size:.92rem;max-width:60ch}
+
+.actions{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:10px;background:var(--primer);border-top:2px solid var(--ink);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.btn{flex:1;min-height:52px;border:2px solid var(--ink);border-radius:4px;background:none;font-size:1.1rem;font-weight:800;font-stretch:75%}
+.btn.solid{background:var(--ink);color:var(--paper);flex:1.6}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:active:not(:disabled){transform:translateY(1px)}
+
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.open{display:flex}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:14px 14px 0 0;width:100%;max-width:640px;max-height:86vh;display:flex;flex-direction:column;padding:14px 14px 0}
+.panel{background:var(--sheet);border-radius:8px 8px 0 0;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;padding:16px 16px 0}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.sheet-head h3{font-family:'Archivo Black',sans-serif;font-size:1rem;text-transform:uppercase}
-.anybtn{width:100%;background:var(--wall);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:11px;font-family:inherit;font-weight:700;font-size:.82rem;cursor:pointer;margin-bottom:12px}
-.panel .role-label{margin-bottom:7px}
-.fams{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
-.fam{display:flex;align-items:center;gap:7px;background:var(--wall);border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--ink);font-family:inherit;font-size:.8rem;font-weight:700;cursor:pointer;min-height:44px}
-#q{width:100%;background:var(--wall);border:1px solid var(--line);border-radius:8px;padding:11px;color:var(--ink);font-family:inherit;font-size:1rem;margin-bottom:8px}
-.canlist{overflow-y:auto;flex:1;min-height:120px;padding-bottom:14px}
-.canrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:9px 2px;color:var(--ink);font-family:inherit;font-size:.86rem;cursor:pointer}
-.canrow small{color:var(--dim)}
-.none{color:var(--dim);font-size:.84rem;padding:12px 2px}
+.sheet-head h3{font-size:1.3rem;font-weight:800;font-stretch:75%}
+.wide{width:100%;min-height:48px;background:none;border:1.5px solid var(--ink);border-radius:4px;font-size:.95rem;font-weight:600;margin-bottom:14px}
+.label{font-size:.9rem;font-weight:700;margin-bottom:8px}
+.fams{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.fam{display:flex;align-items:center;gap:8px;background:none;border:1.5px solid var(--line);border-radius:4px;padding:6px 8px;font-size:.95rem;font-weight:700;font-stretch:75%;min-height:48px}
+.fam .cantop{width:30px;height:30px}
+#q{width:100%;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;padding:11px;font-family:inherit;font-size:1rem;margin-bottom:6px}
+.canlist{overflow-y:auto;flex:1;min-height:120px;padding-bottom:16px}
+.canrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:7px 0}
+.canrow .cantop{width:34px;height:34px}
+.canrow b{font-size:1.05rem;font-weight:700;font-stretch:75%}
+.canrow small{color:var(--dim);font-size:.86rem;margin-left:6px}
+.none{color:var(--dim);padding:12px 0}
+.xscroll{overflow-y:auto;padding-bottom:16px}
+#ximg{display:block;width:100%;max-width:340px;margin:0 auto 12px;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.35);min-height:120px;background:var(--primer)}
+.xbtns{display:flex;gap:8px}
+.xhint{color:var(--dim);font-size:.84rem;margin:-6px 0 14px}
+#xlist{width:100%;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;padding:10px;font-family:inherit;font-size:.92rem;line-height:1.5;margin-bottom:10px;resize:vertical}
+
+@media (min-width:900px){
+  body{padding:28px 32px 48px}
+  .tabs{margin:0;padding:0}
+  .main{display:grid;grid-template-columns:minmax(0,480px) minmax(0,1fr);gap:48px;align-items:start;margin-top:20px}
+  .stage{position:sticky;top:64px}
+  .actions{position:static;border-top:none;padding:14px 0 0;background:none}
+  .list .group:first-child{border-top:none;padding-top:0}
+  .sheet{align-items:center}
+  .panel{border-radius:8px;max-height:80vh}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>Loop scheme <span>generator</span></h1>
-<p class="sub">Pick a type and hit generate, or lock the colours you already know and get every scheme that fits. Real Loop 400&nbsp;ml cans, value-ordered fills, and a full piece plan: fill, 3D, highlight, outline, keyline, background.</p>
-<div class="locks">
-  <div class="locks-head"><h3>Lock colours</h3><button class="linkbtn" id="clearAll">Clear all</button></div>
-  <div class="lockgrid" id="lockgrid"></div>
-</div>
-<div class="types" id="types"></div>
-<div class="actions"><button class="go" id="go">Generate</button></div>
-<p class="fit" id="fit"></p>
-<div class="types tabs" id="tabs" role="tablist" aria-label="Scheme types that fit"></div>
-<div id="cards"></div>
+  <div class="top"><h1>Loop scheme generator</h1><button class="link" id="clearAll">Clear locks</button></div>
+  <p class="sub">Lock the colours you already have. Generate the rest.</p>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Scheme type"></div>
+  <p class="status" id="status" aria-live="polite"></p>
+  <div class="main">
+    <div class="stage">
+      <div class="preview" id="preview"></div>
+      <div class="about" id="about"></div>
+      <div class="actions"><button class="btn solid" id="go">Generate</button><button class="btn" id="export">Export</button></div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
 </div>
 <div class="sheet" id="sheet"><div class="panel">
-  <div class="sheet-head"><h3 id="sheetTitle">Lock</h3><button class="linkbtn" id="sheetClose">Close</button></div>
-  <button class="anybtn" id="sheetAny">Any colour (no lock)</button>
-  <div class="role-label">Colour family</div>
+  <div class="sheet-head"><h3 id="sheetTitle">Lock</h3><button class="link" id="sheetClose">Close</button></div>
+  <button class="wide" id="sheetAny">Any colour (no lock)</button>
+  <div class="label">A colour family</div>
   <div class="fams" id="fams"></div>
-  <div class="role-label">Exact can</div>
-  <input id="q" type="search" placeholder="Search name or LP code" autocomplete="off">
+  <div class="label">Or one exact can</div>
+  <input id="q" type="search" placeholder="Search by name or LP code" autocomplete="off">
   <div class="canlist" id="canlist"></div>
 </div></div>
 <div class="sheet" id="xsheet"><div class="panel">
-  <div class="sheet-head"><h3>Export</h3><button class="linkbtn" id="xClose">Close</button></div>
+  <div class="sheet-head"><h3>Export</h3><button class="link" id="xClose">Close</button></div>
   <div class="xscroll">
     <img id="ximg" alt="Scheme preview and colour list">
-    <div class="xbtns"><button class="anybtn" id="xSave">Save image</button><button class="anybtn" id="xShare">Share image</button></div>
+    <div class="xbtns"><button class="wide" id="xSave">Save image</button><button class="wide" id="xShare">Share image</button></div>
     <p class="xhint">On a phone you can also press and hold the image to save it.</p>
-    <div class="role-label">Colour list</div>
+    <div class="label">Colour list</div>
     <textarea id="xlist" readonly rows="9"></textarea>
-    <button class="anybtn" id="xCopy">Copy list</button>
+    <button class="wide" id="xCopy">Copy list</button>
   </div>
 </div></div>
 <script id="engine">
@@ -458,7 +470,7 @@ function generate(type,locks,rng){
   return null;
 }
 function hasLocks(locks){return ROLES.some(r=>locks&&locks[r]);}
-function lockText(role,k){return ROLE_LABEL[role]+' = '+(k.can?(byCode(k.can)?byCode(k.can).name:k.can):k.family);}
+function lockText(role,k){const r=role==='d3'?'3D':role==='background'?'wall':role;return r+' '+(k.can?(byCode(k.can)?byCode(k.can).name:k.can):k.family);}
 // One scheme per type that fits the locks. If nothing fits, name the pair of locks that can't be reconciled.
 function generateAll(locks,rng){
   rng=rng||Math.random;
@@ -479,15 +491,13 @@ const Engine={PAL,TYPES,ROLES,ROLE_LABEL,FAMILIES,FAM_HEX,TOL,WHITE,BLACK,byCode
 </script>
 <script>
 // ---- UI ----
-const UI_TYPES=[...TYPES,{id:'shuffle',label:'🎲 Surprise me'}];
-let active='shuffle';
-const locks={};
 const $=id=>document.getElementById(id);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
+const locks={};
+let schemes={},sel=TYPES[Math.floor(Math.random()*TYPES.length)].id,conflict=null;
+const LOCK_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const OPEN_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
 
-function swHtml(p){
-  return `<div class="sw"><div class="chip" style="background:${p.hex}"></div><div><div class="sw-name">${p.name}</div><div class="sw-code">${p.code} · ${p.hex}</div></div></div>`;
-}
 function listText(s){
   const L=['Loop scheme: '+s.title];
   const add=(role,arr)=>arr.forEach(p=>L.push('• '+role+': '+p.code+' '+p.name));
@@ -528,71 +538,100 @@ function previewSvg(s){
   ${star(268,118,20)}${star(140,214,13)}
   </svg>`;
 }
-function cardHtml(s,i){
-  const lk=r=>s.locked[r]?' <span class="badge lk">LOCKED</span>':'';
-  const strip=[...s.fill,...s.d3].map(p=>`<div style="background:${p.hex}"></div>`).join('');
-  return `<div class="card show"><div class="strip">${strip}</div>
-  <div class="card-head"><h2>${s.title}</h2><p>${s.desc}</p></div>
-  <div class="preview">${previewSvg(s)}</div>
-  <div class="role"><div class="role-label">${s.fillNote}${lk('fill')}</div>${s.fill.map(swHtml).join('')}</div>
-  <div class="role"><div class="role-label">3D${lk('d3')}</div>${s.d3.map(swHtml).join('')}</div>
-  <div class="role"><div class="role-label">Highlight${s.acc.length?' / accent':''}${lk('highlight')}</div>${[...s.hi,...s.acc].map(swHtml).join('')}</div>
-  <div class="role"><div class="role-label">Outline${lk('outline')}</div>${swHtml(s.outline)}</div>
-  <div class="role"><div class="role-label">Keyline${lk('keyline')}</div>${swHtml(s.key)}</div>
-  <div class="role"><div class="role-label">Background${lk('background')}</div>
-    <div class="sw"><div class="chip" style="background:${s.em}"></div><div><div class="sw-name">${s.emLabel} <span class="badge em">EMULSION BASE</span></div><div class="sw-code">match to ${s.em} at trade counter</div></div></div>
-    ${s.sprays.map(swHtml).join('')}
-  </div>
-  <div class="card-foot">${s.tip}</div>
-  <button class="copy" data-i="${i}">Export image or list</button></div>`;
+
+// Every type is generated up front so switching tabs is instant; `keep` holds one type's scheme still.
+function roll(keep){
+  TYPES.forEach(t=>{schemes[t.id]=(keep&&t.id===sel)?keep:generate(t.id,locks);});
+  const fits=TYPES.filter(t=>schemes[t.id]);
+  if(!schemes[sel]&&fits.length)sel=fits[0].id;
+  conflict=fits.length?null:generateAll(locks).conflict;
+  draw();
 }
-let shown=[],sel=0;
-function drawCard(){
-  const s=shown[sel];
-  $('cards').innerHTML=s?cardHtml(s,sel):'';
-  document.querySelectorAll('.copy').forEach(b=>{b.onclick=()=>openExport(shown[+b.dataset.i]);});
-  document.querySelectorAll('.tab').forEach((b,i)=>{b.classList.toggle('active',i===sel);b.setAttribute('aria-selected',i===sel);b.tabIndex=i===sel?0:-1;});
+function lockLabel(k){if(k.can){const p=byCode(k.can);return p.name+' '+p.code;}return cap(k.family)+' family';}
+function draw(){
+  const s=schemes[sel],fits=TYPES.filter(t=>schemes[t.id]).length,on=hasLocks(locks);
+  $('tabs').innerHTML=TYPES.map(t=>`<button class="tab" role="tab" data-type="${t.id}" aria-selected="${t.id===sel&&!!s}" ${schemes[t.id]?'':'disabled title="Does not fit your locks"'} tabindex="${t.id===sel?0:-1}">${t.label}</button>`).join('');
+  document.querySelectorAll('.tab').forEach(b=>{
+    b.onclick=()=>pickTab(b.dataset.type,true);
+    b.onkeydown=e=>{
+      if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+      e.preventDefault();
+      const ok=TYPES.filter(t=>schemes[t.id]).map(t=>t.id),i=ok.indexOf(sel);
+      pickTab(ok[(i+(e.key==='ArrowRight'?1:-1)+ok.length)%ok.length],true);
+    };
+  });
+  const st=$('status');
+  if(!fits){const cj=conflict.length>1?conflict.slice(0,-1).join(', ')+' and '+conflict[conflict.length-1]:conflict[0];
+    st.textContent=`No scheme type fits ${cj} together. Unlock one of them.`;st.className='status bad';}
+  else if(on){st.textContent=`${fits} of ${TYPES.length} types fit your locks.`;st.className='status';}
+  else{st.textContent='';st.className='status';}
+  $('clearAll').style.visibility=on?'visible':'hidden';
+  $('export').disabled=!s;
+  if(!s){
+    $('preview').innerHTML='<div class="empty">Nothing to paint yet. Those locks pull in directions no scheme can join up.</div>';
+    $('about').innerHTML='';
+  }else{
+    $('preview').innerHTML=previewSvg(s);
+    $('about').innerHTML=`<h2>${s.title}</h2><p>${s.desc}</p>`;
+  }
+  drawList(s);
 }
-function pickTab(i,focus){
-  sel=(i+shown.length)%shown.length;drawCard();
-  const b=document.querySelectorAll('.tab')[sel];
+function pickTab(type,focus){
+  if(!schemes[type])return;
+  sel=type;draw();
+  const b=document.querySelector(`.tab[data-type="${type}"]`);
   if(b){if(focus)b.focus();b.scrollIntoView({block:'nearest',inline:'nearest'});}
 }
-// One card at a time. With several schemes, a tab per scheme type switches between them.
-function show(schemes,keepType){
-  shown=schemes;
-  const at=schemes.findIndex(s=>s.type===keepType);sel=at<0?0:at;
-  const tabs=$('tabs');
-  if(schemes.length>1){
-    tabs.innerHTML=schemes.map((s,i)=>`<button class="tbtn tab" role="tab" data-i="${i}">${TYPES.find(t=>t.id===s.type).label}</button>`).join('');
-    tabs.style.display='flex';
-    document.querySelectorAll('.tab').forEach(b=>{
-      b.onclick=()=>pickTab(+b.dataset.i);
-      b.onkeydown=e=>{
-        if(e.key==='ArrowRight'){e.preventDefault();pickTab(sel+1,true);}
-        else if(e.key==='ArrowLeft'){e.preventDefault();pickTab(sel-1,true);}
-      };
-    });
-  }else{tabs.innerHTML='';tabs.style.display='none';}
-  drawCard();
+function drawList(s){
+  const groups=[
+    ['fill','Fill',s?s.fill:[],s&&s.type==='clash'?'paint as blocks, no blends':'fade in this order'],
+    ['d3','3D',s?s.d3:[],''],
+    ['highlight','Highlight',s?[...s.hi,...s.acc]:[],s&&s.acc.length?'second can is the accent':''],
+    ['outline','Outline',s?[s.outline]:[],''],
+    ['keyline','Keyline',s?[s.key]:[],''],
+    ['background','Wall',s?s.sprays:[],''],
+  ];
+  $('list').innerHTML=groups.map(([role,label,cans,note])=>{
+    const k=locks[role];
+    const rows=cans.map(p=>{
+      const on=!!(k&&k.can===p.code);
+      return `<div class="row"><span class="cantop" style="--c:${p.hex}"></span><span class="rname"><b>${p.name}</b><small>${p.code}</small></span><button class="pin" data-role="${role}" data-code="${p.code}" aria-pressed="${on}" aria-label="${on?'Unlock':'Keep'} ${p.name} as ${label.toLowerCase()}">${on?LOCK_ICON:OPEN_ICON}</button></div>`;
+    }).join('');
+    const em=role==='background'&&s?`<div class="row"><span class="tin" style="--c:${s.em}"></span><span class="rname"><b>${s.emLabel}</b><small>Match ${s.em} at the trade counter</small></span></div>`:'';
+    return `<section class="group"><div class="ghead"><h3>${label}</h3><span class="gnote">${note}</span><button class="choose${k?' on':''}" data-role="${role}">${k?LOCK_ICON+lockLabel(k):'Choose colour'}</button></div>${em}${rows}</section>`;
+  }).join('')+(s?`<p class="tip">${s.tip}</p>`:'');
+  document.querySelectorAll('.choose').forEach(b=>{b.onclick=()=>openSheet(b.dataset.role);});
+  document.querySelectorAll('.pin').forEach(b=>{b.onclick=()=>togglePin(b.dataset.role,b.dataset.code);});
 }
-function run(){
-  const fit=$('fit');
-  if(hasLocks(locks)){
-    const keep=shown[sel]&&shown.length>1?shown[sel].type:null;
-    const r=generateAll(locks);
-    if(r.schemes.length){
-      fit.textContent=`${r.schemes.length} of ${r.total} scheme types fit your locks. Tap a type to switch.`;fit.className='fit';
-    }else{
-      fit.textContent=`No scheme type fits these locks together: ${r.conflict.join(' and ')}. Clear or change one of them.`;fit.className='fit bad';
-    }
-    show(r.schemes,keep);
-  }else{
-    fit.textContent='';fit.className='fit';
-    const t=active==='shuffle'?TYPES[Math.floor(Math.random()*TYPES.length)].id:active;
-    show([generate(t,{})]);
-  }
+// Padlock on a can: keep that exact can in that role. The scheme on screen stays put; the other types re-roll.
+function togglePin(role,code){
+  const cur=schemes[sel];
+  if(locks[role]&&locks[role].can===code){delete locks[role];if(cur)delete cur.locked[role];}
+  else{locks[role]={can:code};if(cur)cur.locked[role]=true;}
+  roll(cur);
 }
+function setLock(role,k){if(k)locks[role]=k;else delete locks[role];closeSheet();roll();}
+
+// picker sheet
+let sheetRole=null;
+function drawCans(){
+  const q=$('q').value.trim().toLowerCase();
+  const list=PAL.filter(p=>!q||p.name.toLowerCase().includes(q)||p.code.toLowerCase().includes(q)||p.code.toLowerCase().replace('lp-','').includes(q));
+  $('canlist').innerHTML=list.length?list.map(p=>`<button class="canrow" data-code="${p.code}"><span class="cantop" style="--c:${p.hex}"></span><span><b>${p.name}</b><small>${p.code}</small></span></button>`).join(''):'<p class="none">No can matches that. Try part of the name or the number.</p>';
+  document.querySelectorAll('.canrow').forEach(b=>{b.onclick=()=>setLock(sheetRole,{can:b.dataset.code});});
+}
+function openSheet(role){
+  sheetRole=role;$('sheetTitle').textContent='Lock the '+(role==='background'?'wall':ROLE_LABEL[role].toLowerCase());
+  $('q').value='';drawCans();$('sheet').classList.add('open');
+}
+function closeSheet(){$('sheet').classList.remove('open');}
+$('fams').innerHTML=FAMILIES.map(f=>`<button class="fam" data-fam="${f}"><span class="cantop" style="--c:${FAM_HEX[f]}"></span>${cap(f)}</button>`).join('');
+document.querySelectorAll('.fam').forEach(b=>{b.onclick=()=>setLock(sheetRole,{family:b.dataset.fam});});
+$('q').oninput=drawCans;
+$('sheetAny').onclick=()=>setLock(sheetRole,null);
+$('sheetClose').onclick=closeSheet;
+$('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
+$('clearAll').onclick=()=>{ROLES.forEach(r=>delete locks[r]);roll();};
 
 // ---- export: an image of the scheme and a bullet list ----
 function rgba(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;}
@@ -631,33 +670,34 @@ function paintS(ctx,s,size){ // same picture as previewSvg, drawn on a canvas
   ctx.restore();
 }
 async function exportCanvas(s){
-  try{await document.fonts.load("300px 'Archivo Black'");await document.fonts.load("700 30px 'Space Grotesk'");}catch(e){}
+  try{await document.fonts.load("300px 'Archivo Black'");await document.fonts.load("700 30px 'Archivo'");}catch(e){}
   const rows=[];
   const add=(role,arr)=>arr.forEach((p,i)=>rows.push({role:i?'':role,name:p.name,code:p.code,hex:p.hex}));
   add('Fill',s.fill);add('3D',s.d3);add('Highlight',s.hi);add('Accent',s.acc);add('Outline',[s.outline]);add('Keyline',[s.key]);
-  rows.push({role:'Wall',name:'Emulsion base',code:'match '+s.em,hex:s.em});
+  rows.push({role:'Wall',name:s.emLabel,code:'match '+s.em,hex:s.em});
   s.sprays.forEach(p=>rows.push({role:'',name:p.name,code:p.code,hex:p.hex}));
-  const W=1080,P=60,S=600,RH=76,top=P+110;
+  const W=1080,P=60,S=640,RH=76,top=P+100;
   const c=document.createElement('canvas');c.width=W;c.height=top+S+50+rows.length*RH+P+30;
-  const x=c.getContext('2d');
-  x.fillStyle='#141416';x.fillRect(0,0,W,c.height);
-  x.textBaseline='alphabetic';
-  x.fillStyle='#efece6';x.font="46px 'Archivo Black',Impact,sans-serif";x.fillText(s.title.toUpperCase(),P,P+44);
-  x.fillStyle='#9a978f';x.font="500 24px 'Space Grotesk',system-ui,sans-serif";x.fillText('Loop scheme generator · Loop 400 ml cans',P,P+82);
+  const x=c.getContext('2d'),F="'Archivo',system-ui,sans-serif";
+  x.fillStyle='#C4C4C1';x.fillRect(0,0,W,c.height);
+  x.fillStyle='#000';x.font='800 50px '+F;x.fillText(s.title,P,P+44);
+  x.fillStyle='#454542';x.font='500 24px '+F;x.fillText('Loop 400 ml cans',P,P+80);
   x.save();x.translate((W-S)/2,top);paintS(x,s,S);x.restore();
+  x.strokeStyle='rgba(0,0,0,.4)';x.lineWidth=2;x.strokeRect((W-S)/2,top,S,S);
   let y=top+S+50;
   rows.forEach(r=>{
-    if(r.role){x.fillStyle='#9a978f';x.font="700 20px 'Space Grotesk',system-ui,sans-serif";x.textAlign='left';x.fillText(r.role.toUpperCase(),P,y+36);}
-    x.fillStyle=r.hex;x.fillRect(P+190,y,120,54);x.strokeStyle='rgba(255,255,255,.2)';x.lineWidth=2;x.strokeRect(P+190,y,120,54);
-    x.fillStyle='#efece6';x.font="700 30px 'Space Grotesk',system-ui,sans-serif";x.textAlign='left';x.fillText(r.name,P+340,y+38);
-    x.fillStyle='#9a978f';x.font="500 24px 'Space Grotesk',system-ui,sans-serif";x.textAlign='right';x.fillText(r.code,W-P,y+37);
+    if(r.role){x.fillStyle='#000';x.font='800 24px '+F;x.textAlign='left';x.fillText(r.role,P,y+37);}
+    x.fillStyle=r.hex;x.fillRect(P+170,y,130,54);x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=2;x.strokeRect(P+170,y,130,54);
+    x.fillStyle='#000';x.font='700 30px '+F;x.textAlign='left';x.fillText(r.name,P+330,y+38);
+    x.fillStyle='#454542';x.font='500 24px '+F;x.textAlign='right';x.fillText(r.code,W-P,y+37);
     y+=RH;
   });
-  x.textAlign='left';x.fillStyle='#5c5a55';x.font="500 20px 'Space Grotesk',system-ui,sans-serif";x.fillText('schemes.stuc.dev',P,c.height-P+14);
+  x.textAlign='left';x.fillStyle='#454542';x.font='500 20px '+F;x.fillText('schemes.stuc.dev',P,c.height-P+14);
   return c;
 }
 let xBlob=null,xName='loop-scheme.png';
 async function openExport(s){
+  if(!s)return;
   $('xlist').value=listText(s);
   $('xsheet').classList.add('open');
   const c=await exportCanvas(s);
@@ -677,57 +717,15 @@ $('xSave').onclick=()=>{
 };
 $('xShare').onclick=async()=>{try{await navigator.share({files:[new File([xBlob],xName,{type:'image/png'})]});}catch(e){}};
 $('xCopy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('xlist').value);flash($('xCopy'),'Copied ✓');}
+  try{await navigator.clipboard.writeText($('xlist').value);flash($('xCopy'),'Copied');}
   catch(e){$('xlist').focus();$('xlist').select();flash($('xCopy'),'Select all, then copy');}
 };
 $('xClose').onclick=()=>$('xsheet').classList.remove('open');
 $('xsheet').onclick=e=>{if(e.target===$('xsheet'))$('xsheet').classList.remove('open');};
 
-// lock buttons
-function lockLabel(k){if(!k)return 'Any';if(k.can){const p=byCode(k.can);return p.code+' '+p.name;}return cap(k.family)+' family';}
-function lockHex(k){if(!k)return null;return k.can?byCode(k.can).hex:FAM_HEX[k.family];}
-function drawLocks(){
-  $('lockgrid').innerHTML=ROLES.map(r=>{
-    const k=locks[r],hex=lockHex(k);
-    return `<button class="lock${k?' on':''}" data-role="${r}"><span class="dot" style="${hex?'background:'+hex:''}"></span><span class="lt"><b>${ROLE_LABEL[r]}</b><small>${lockLabel(k)}</small></span></button>`;
-  }).join('');
-  document.querySelectorAll('.lock').forEach(b=>{b.onclick=()=>openSheet(b.dataset.role);});
-  const on=hasLocks(locks);
-  $('clearAll').style.visibility=on?'visible':'hidden';
-  $('types').style.display=on?'none':'flex';
-}
-function setLock(role,k){if(k)locks[role]=k;else delete locks[role];closeSheet();drawLocks();run();}
-
-// picker sheet
-let sheetRole=null;
-function drawCans(){
-  const q=$('q').value.trim().toLowerCase();
-  const list=PAL.filter(p=>!q||p.name.toLowerCase().includes(q)||p.code.toLowerCase().includes(q)||p.code.toLowerCase().replace('lp-','').includes(q));
-  $('canlist').innerHTML=list.length?list.map(p=>`<button class="canrow" data-code="${p.code}"><span class="dot" style="background:${p.hex}"></span><span><b>${p.name}</b> <small>${p.code}</small></span></button>`).join(''):'<p class="none">No can matches that.</p>';
-  document.querySelectorAll('.canrow').forEach(b=>{b.onclick=()=>setLock(sheetRole,{can:b.dataset.code});});
-}
-function openSheet(role){
-  sheetRole=role;$('sheetTitle').textContent='Lock '+ROLE_LABEL[role].toLowerCase();
-  $('q').value='';drawCans();$('sheet').classList.add('open');
-}
-function closeSheet(){$('sheet').classList.remove('open');}
-$('fams').innerHTML=FAMILIES.map(f=>`<button class="fam" data-fam="${f}"><span class="dot" style="background:${FAM_HEX[f]}"></span>${cap(f)}</button>`).join('');
-document.querySelectorAll('.fam').forEach(b=>{b.onclick=()=>setLock(sheetRole,{family:b.dataset.fam});});
-$('q').oninput=drawCans;
-$('sheetAny').onclick=()=>setLock(sheetRole,null);
-$('sheetClose').onclick=closeSheet;
-$('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
-$('clearAll').onclick=()=>{ROLES.forEach(r=>delete locks[r]);drawLocks();run();};
-
-const tdiv=$('types');
-UI_TYPES.forEach(t=>{
-  const b=document.createElement('button');b.className='tbtn'+(t.id===active?' active':'');b.textContent=t.label;
-  b.onclick=()=>{active=t.id;document.querySelectorAll('.tbtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');run();};
-  tdiv.appendChild(b);
-});
-$('go').onclick=run;
-drawLocks();
-run();
+$('go').onclick=()=>roll();
+$('export').onclick=()=>openExport(schemes[sel]);
+roll();
 </script>
 </body>
 </html>

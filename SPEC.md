@@ -28,9 +28,8 @@ remaining roles filled in.
    (one card for the chosen type), apart from the wheel change in 7.
 
 ### Generation
-6. With locks set, Generate returns one scheme per scheme type that fits, not a single scheme.
-   One card shows at a time; a row of tabs (one per fitting type, sticky while scrolling, arrow keys
-   work) switches between them. Generate again keeps the selected type.
+6. Generate builds one scheme for every scheme type. A single row of tabs, always present, switches
+   between them (sticky while scrolling, arrow keys work). Generate again keeps the selected type.
 7. Hue maths runs on the painter's (RYB) wheel, where red sits opposite green, blue opposite
    orange and yellow opposite purple. This is one constant (`WHEEL`) and also applies with no locks.
 7a. A type fits when a base hue exists that keeps every locked, coloured role within 20 degrees of a
@@ -41,9 +40,12 @@ remaining roles filled in.
    Never return a card where a locked role reads as a different colour family.
 7b. "Predominantly" for a family fill lock: every fill can is in the family for the single-hue types;
    at least half for multi-hue fade and hard-break clash, which need a second hue by definition.
-8. Types that don't fit are not shown. A line above the cards says how many of the seven fit.
-9. If no type fits, say so plainly and name the lock pair that conflicts.
-10. Locked roles are marked on the card (a small "locked" badge).
+8. Types that don't fit the locks stay in the tab row but are struck through and disabled. A line
+   under the tabs says how many of the seven fit.
+9. If no type fits, say so plainly and name the locks that conflict; Export is disabled.
+10. A role's lock state shows on its header in the can list.
+10a. Each can in the list has a padlock: tapping it keeps that exact can in that role. The scheme on
+   screen does not change when you do this; the other types re-roll around the new lock.
 11. Generate again gives different cans within the same constraints.
 12. Existing rules still hold: fills in light-to-dark order; fill, 3D and wall sprays never share a can
     (the keyline may echo a fill, as it does today); keyline contrasts the wall.
@@ -60,6 +62,14 @@ remaining roles filled in.
 15. Each card has an Export button. It offers an image (PNG: scheme name, the letter-S preview and a
     swatch row for every can and the wall emulsion) to save or share, and a bullet list of the same
     colours to copy. This replaces the old Copy can list button.
+
+### Design
+16. The page reads as a primed wall: neutral grey surround, black ink, no accent colour, so the only
+    colour on screen is paint. One type family (Archivo), condensed for can names and labels.
+17. The preview comes first. The can list doubles as the lock controls (no separate lock panel).
+    Swatches are drawn as can tops with the coloured ring; the wall emulsion is a square.
+18. Phone: Generate and Export sit in a bar fixed to the bottom. Desktop (900 px and up): preview and
+    actions on the left, can list on the right.
 
 ### Non-goals
 - No new paint brands, no saved schemes, no share links, no accounts.
