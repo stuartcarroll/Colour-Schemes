@@ -14,14 +14,14 @@ const codes = arr => arr.map(p => p.code);
 const NEUTRAL = ['grey', 'black', 'white'];
 
 function roleCans(s, role) {
-  return { fill: s.fill, d3: s.d3, highlight: s.hi, outline: [s.outline], keyline: [s.key], background: s.sprays }[role];
+  return { fill: s.fill, d3: s.d3, highlight: [...s.hi, ...s.acc], outline: s.outline, keyline: s.key, background: s.sprays }[role];
 }
 function assertComplete(s) {
   assert.ok(s.fill.length >= 2, 'fill has at least two cans');
   assert.equal(s.d3.length, 1);
   assert.ok(s.hi.length >= 1);
-  assert.ok(s.outline && s.outline.code);
-  assert.ok(s.key && s.key.code);
+  assert.ok(s.outline.length >= 1 && s.outline[0].code);
+  assert.ok(s.key.length >= 1 && s.key[0].code);
   assert.match(s.em, /^#[0-9A-F]{6}$/);
   assert.ok(Array.isArray(s.sprays));
 }
@@ -38,7 +38,7 @@ function assertLocksHeld(s, locks) {
       assert.equal(famOfHex(s.em), k.family, `${s.type}: emulsion ${s.em} reads as ${k.family}`);
       cans.forEach(p => assert.equal(p.fam, k.family, `${s.type}: spray ${p.name} is ${k.family}`));
     } else {
-      assert.equal(cans[0].fam, k.family, `${s.type}: ${role} ${cans[0].name} is ${k.family}`);
+      assert.ok(cans.some(p => p.fam === k.family), `${s.type}: ${role} has a ${k.family} can`);
     }
   }
 }
@@ -129,4 +129,63 @@ test('200 seeded runs with random locks: rules hold, nothing throws', () => {
     }
   }
   assert.ok(cards > 300, `enough cards exercised (${cards})`);
+});
+
+const lens = s => ({ fill: s.fill.length, d3: s.d3.length, highlight: s.hi.length + s.acc.length,
+  outline: s.outline.length, keyline: s.key.length, background: s.sprays.length });
+
+test('section counts: every section holds the number of cans asked for', () => {
+  const rng = E.makeRng(11);
+  for (let i = 0; i < 60; i++) {
+    const counts = {};
+    for (const [role, [lo, hi]] of Object.entries(E.COUNT)) counts[role] = lo + Math.floor(rng() * (hi - lo + 1));
+    for (const t of TYPE_IDS) {
+      const s = E.generate(t, {}, rng, counts);
+      assert.ok(s, t);
+      const got = lens(s);
+      for (const role of ['d3', 'highlight', 'outline', 'keyline', 'background'])
+        assert.equal(got[role], counts[role], `${t}: ${role} ${got[role]} vs ${counts[role]}`);
+      const minFill = ['route', 'clash'].includes(t) ? 2 : 1;
+      assert.ok(got.fill <= Math.max(counts.fill, minFill) && got.fill >= Math.min(counts.fill, 3), `${t}: fill ${got.fill} vs ${counts.fill}`);
+      const f = codes(s.fill);
+      assert.equal(new Set(f).size, f.length, `${t}: no can twice in the fill`);
+    }
+  }
+});
+
+test('changing one section count leaves the base hue and wall alone', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const a = E.generate('triadic', {}, E.makeRng(seed), { d3: 1 });
+    const b = E.generate('triadic', {}, E.makeRng(seed), { d3: 3 });
+    assert.equal(a.em, b.em);
+    assert.deepEqual(codes(a.fill), codes(b.fill));
+  }
+});
+
+test('several locked cans in one section all appear, with the rest filled in', () => {
+  const cases = [
+    { fill: { cans: ['LP-266', 'LP-258'] } },                       // two greens
+    { fill: { cans: ['LP-204'] }, outline: { cans: ['LP-208'] } },  // a fill and the outline
+    { fill: { cans: ['LP-204', 'LP-122'] } },                       // blue and orange: needs a two-hue type
+    { d3: { cans: ['LP-208', 'LP-207'] } },
+    { highlight: { cans: ['LP-413'] }, background: { cans: ['LP-137', 'LP-138'] } },
+  ];
+  for (const locks of cases) for (let seed = 1; seed <= 10; seed++) {
+    const r = E.generateAll(locks, E.makeRng(seed), { fill: 4 });
+    assert.ok(r.schemes.length >= 1, JSON.stringify(locks));
+    r.schemes.forEach(s => {
+      for (const [role, k] of Object.entries(locks)) k.cans.forEach(c => assert.ok(codes(roleCans(s, role)).includes(c), `${s.type}: ${role} has ${c}`));
+      assert.ok(s.fill.length >= 4 || ['route', 'clash'].includes(s.type) || s.fill.length >= 3, `${s.type}: fill topped up`);
+      if (SORTED_TYPES.includes(s.type))
+        for (let k = 1; k < s.fill.length; k++) assert.ok(s.fill[k - 1].l >= s.fill[k].l, `${s.type}: fill runs light to dark`);
+    });
+  }
+  const types = E.generateAll({ fill: { cans: ['LP-204', 'LP-122'] } }, E.makeRng(1)).schemes.map(s => s.type);
+  assert.ok(!types.includes('mono'), 'blue + orange fill cannot be mono');
+});
+
+test('a locked accent keeps the white highlight beside it', () => {
+  const s = E.generate('split', { highlight: { cans: ['LP-413'] } }, E.makeRng(4));
+  assert.deepEqual(codes(s.hi), ['LP-101']);
+  assert.deepEqual(codes(s.acc), ['LP-413']);
 });

@@ -71,6 +71,19 @@ remaining roles filled in.
 18. Phone: Generate and Export sit in a bar fixed to the bottom. Desktop (900 px and up): preview and
     actions on the left, can list on the right.
 
+### Several locked cans and section counts (added Dec 2026)
+19. A section's lock can be a family, any number of exact cans, or both. Every padlocked can stays in
+   its section; the generator fills the rest of the section around them. Example: lock two fill cans,
+   or one fill can and the outline. Locked fill cans may sit on any hue the scheme's fill uses
+   (e.g. both blocks of a clash, any step of a multi-hue fade), so two very different fill cans only fit
+   the types that have room for both.
+20. Each section has a − / + count: fill 1–6 (multi-hue fade 2–5, clash 2–6), 3D 1–4, highlight 1–4
+   (the lightest is the highlight, the rest are accents), outline 1–3, keyline 1–3, wall sprays 0–5.
+   A count applies to every type and can't go below the number of locked cans in that section.
+21. Changing a count keeps everything else on screen: each type keeps its random seed until Generate,
+   and each section draws from its own random stream. Reset clears locks and counts.
+22. With several 3D cans the preview's drop runs from the first can (next to the letter) to the last.
+
 ### Non-goals
 - No new paint brands, no saved schemes, no share links, no accounts.
 - No new libraries or build step. It stays one static HTML file.

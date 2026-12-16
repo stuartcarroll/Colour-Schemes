@@ -36,9 +36,13 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
 .about p{color:var(--dim);font-size:.95rem}
 
 .group{border-top:1px solid var(--line);padding:12px 0 6px}
-.ghead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ghead{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
 .ghead h3{font-size:1.1rem;font-weight:800;font-stretch:75%}
-.gnote{color:var(--dim);font-size:.82rem;flex:1;min-width:0}
+.gnote{color:var(--dim);font-size:.82rem;margin:-4px 0 6px}
+.step{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:4px}
+.step button{width:34px;height:34px;background:none;border:none;font-size:1.25rem;font-weight:700;line-height:1}
+.step button:disabled{color:var(--line);cursor:not-allowed}
+.step output{min-width:18px;text-align:center;font-weight:700;font-stretch:75%;font-size:1.05rem}
 .choose{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:none;border:1.5px solid var(--ink);border-radius:4px;font-size:.84rem;font-weight:600;padding:7px 10px;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .choose.on{background:var(--ink);color:var(--paper)}
 .row{display:flex;align-items:center;gap:12px;padding:5px 0}
@@ -94,8 +98,8 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><h1>Loop scheme generator</h1><button class="link" id="clearAll">Clear locks</button></div>
-  <p class="sub">Lock the colours you already have. Generate the rest.</p>
+  <div class="top"><h1>Loop scheme generator</h1><button class="link" id="clearAll">Reset</button></div>
+  <p class="sub">Lock the cans you already have, set how many colours each part gets, and generate the rest.</p>
   <div class="tabs" id="tabs" role="tablist" aria-label="Scheme type"></div>
   <p class="status" id="status" aria-live="polite"></p>
   <div class="main">
@@ -109,10 +113,10 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
 </div>
 <div class="sheet" id="sheet"><div class="panel">
   <div class="sheet-head"><h3 id="sheetTitle">Lock</h3><button class="link" id="sheetClose">Close</button></div>
-  <button class="wide" id="sheetAny">Any colour (no lock)</button>
+  <button class="wide" id="sheetAny">Unlock this section</button>
   <div class="label">A colour family</div>
   <div class="fams" id="fams"></div>
-  <div class="label">Or one exact can</div>
+  <div class="label">Or add an exact can</div>
   <input id="q" type="search" placeholder="Search by name or LP code" autocomplete="off">
   <div class="canlist" id="canlist"></div>
 </div></div>
@@ -242,53 +246,61 @@ const TYPES=[
 ];
 
 // A plan lists the hue offsets (from the base hue) a scheme type defines, and which role uses which by default.
-// `allowed` says which of those offsets a LOCKED role may take.
-function variants(type,rng,fillLocked){
+// `allowed` says which of those offsets a LOCKED role may take; `fillOffs` the ones a locked fill can may sit on.
+function variants(type,rng,fillLocked,counts){
   const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-  if(type==='analogous')return [{H:[0,25,-25],d3:25,bg:180,acc:null,allowed:{d3:[25,-25],background:[180,0,25,-25]}}];
-  if(type==='complementary')return [{H:[0,180],d3:180,bg:180,acc:null,allowed:{d3:[180],background:[180,0]}}];
-  if(type==='split')return [{H:[0,150,210],d3:150,bg:0,acc:210,allowed:{d3:[150,210]}}];
-  if(type==='triadic')return [{H:[0,120,240],d3:120,bg:120,acc:240,allowed:{d3:[120,240]}}];
-  if(type==='mono')return [{H:[0],d3:0,bg:0,acc:'fluo',allowed:{highlight:'free'}}];
+  if(type==='analogous')return [{H:[0,25,-25],d3:25,bg:180,acc:null,fillOffs:[0,25,-25],allowed:{d3:[25,-25],background:[180,0,25,-25]}}];
+  if(type==='complementary')return [{H:[0,180],d3:180,bg:180,acc:null,fillOffs:[0],allowed:{d3:[180],background:[180,0]}}];
+  if(type==='split')return [{H:[0,150,210],d3:150,bg:0,acc:210,fillOffs:[0],allowed:{d3:[150,210]}}];
+  if(type==='triadic')return [{H:[0,120,240],d3:120,bg:120,acc:240,fillOffs:[0],allowed:{d3:[120,240]}}];
+  if(type==='mono')return [{H:[0],d3:0,bg:0,acc:'fluo',fillOffs:[0],allowed:{highlight:'free'}}];
   if(type==='route'){
-    const out=[];
-    for(const dir of [1,-1])for(const steps of [3,4]){
-      // With a locked fill the first two fills share the locked hue, so the lock stays dominant.
+    const out=[],n=counts&&counts.fill!=null?[Math.max(2,Math.min(5,counts.fill))]:[3,4];
+    for(const dir of [1,-1])for(const steps of n){
+      // With a locked fill family the first two fills share the locked hue, so the lock stays dominant.
       const fo=[];for(let i=0;i<steps;i++)fo.push(dir*(fillLocked?Math.max(0,i-1):i)*35);
       const last=fo[fo.length-1],d3=last+dir*70,bg=last+dir*105;
-      out.push({H:[...new Set(fo),d3,bg],fo,dir,d3,bg,acc:null,allowed:{d3:[d3,bg],background:[bg,d3]}});
+      out.push({H:[...new Set(fo),d3,bg],fo,dir,d3,bg,acc:null,fillOffs:[...new Set(fo)],allowed:{d3:[d3,bg],background:[bg,d3]}});
     }
     return shuffle(out);
   }
   // clash
   return shuffle([160,170,180,190,200,209]).map(o=>{
     const oppo=Math.min(209,o+Math.floor(rng()*10));
-    return {H:[0,oppo,80],oppo,d3:80,bg:0,acc:'clash',allowed:{d3:[80,oppo]}};
+    return {H:[0,oppo,80],oppo,d3:80,bg:0,acc:'clash',fillOffs:[0,oppo],allowed:{d3:[80,oppo]}};
   });
 }
 
+// How many cans each section may hold: [fewest, most]. The wall's count is its sprays (the emulsion is extra).
+const COUNT={fill:[1,6],d3:[1,4],highlight:[1,4],outline:[1,3],keyline:[1,3],background:[0,5]};
+const isNeutralCan=p=>NEUTRAL_FAMS.includes(p.fam)||p.s<=18;
+// A lock is a colour family, any number of exact cans, or both. Old single-can locks ({can}) still work.
+function normLock(k){
+  if(!k)return null;
+  const codes=[...new Set([...(k.cans||[]),...(k.can?[k.can]:[])])];
+  const cans=codes.map(byCode).filter(Boolean);
+  const family=k.family&&FAMILIES.includes(k.family)?k.family:null;
+  return (family||cans.length)?{family,cans}:null;
+}
 function resolveLocks(locks){
   const L={};
   ROLES.forEach(role=>{
-    const k=locks&&locks[role];if(!k)return;
-    if(k.can){const p=byCode(k.can);if(!p)return;
-      const neutral=NEUTRAL_FAMS.includes(p.fam)||p.s<=18;
-      L[role]={can:p,fam:p.fam,neutral,hue:p.w};}
-    else if(k.family&&FAMILIES.includes(k.family)){
-      const neutral=NEUTRAL_FAMS.includes(k.family);
-      L[role]={fam:k.family,neutral,hue:neutral?0:toWheel(FAM_HUE[k.family])};}
+    const n=normLock(locks&&locks[role]);if(!n)return;
+    const famNeutral=!n.family||NEUTRAL_FAMS.includes(n.family);
+    L[role]={fam:n.family,famNeutral,famHue:famNeutral?null:toWheel(FAM_HUE[n.family]),cans:n.cans};
   });
   return L;
 }
 
-// Find a base hue that keeps every locked, coloured role within TOL/2 of a hue the plan defines.
+// Find a base hue that keeps every locked, coloured family and can within TOL/2 of a hue the plan defines.
 function solveBase(plan,L,rng){
   const cons=[];
   ROLES.forEach(role=>{
-    const k=L[role];if(!k||k.neutral)return;
-    const offs=role==='fill'?[0]:(plan.allowed[role]||plan.H);
+    const k=L[role];if(!k)return;
+    const offs=role==='fill'?null:(plan.allowed[role]||plan.H);
     if(offs==='free')return;
-    cons.push({role,hue:k.hue,offs});
+    if(k.famHue!==null)cons.push({role,hue:k.famHue,offs:role==='fill'?[0]:offs});
+    k.cans.forEach(p=>{if(!isNeutralCan(p))cons.push({role,hue:p.w,offs:role==='fill'?plan.fillOffs:offs});});
   });
   if(!cons.length)return {base:Math.floor(rng()*360),pick:{}};
   const ok=[];
@@ -297,203 +309,279 @@ function solveBase(plan,L,rng){
     for(const c of cons){
       let bd=1e9,bo=0;
       for(const o of c.offs){const d=hueDist(b+o,c.hue);if(d<bd){bd=d;bo=o;}}
-      pick[c.role]=bo;if(bd>worst)worst=bd;
+      if(pick[c.role]===undefined)pick[c.role]=bo;if(bd>worst)worst=bd;
     }
     if(worst<=TOL/2)ok.push({base:b,pick});
   }
   return ok.length?ok[Math.floor(rng()*ok.length)]:null;
 }
 
-function buildScheme(type,plan,sol,L,rng){
-  const rnd=n=>Math.floor(rng()*n),pick=a=>a[rnd(a.length)];
+function buildScheme(type,plan,sol,L,rng,counts){
+  // Each section draws from its own random stream, so changing one section's count leaves the others as they were.
+  const seed0=Math.floor(rng()*4294967296),R={};
+  ROLES.forEach((r,i)=>{R[r]=makeRng((seed0+(i+1)*2654435761)>>>0);});
+  const rnd=(r,n)=>Math.floor(R[r]()*n),pick=(r,a)=>a[rnd(r,a.length)];
   const base=sol.base;
   const hueOf=(role,def)=>base+(sol.pick[role]!==undefined?sol.pick[role]:def);
   const used=new Set();
   const free=p=>!used.has(p.code);
+  const has=(list,p)=>list.some(q=>q.code===p.code);
   const near=(hue,spread,minL,maxL)=>nearP(chrom,hue,spread,minL,maxL);
+  const want=(role,def,min)=>{
+    const [lo,hi]=COUNT[role],k=L[role];
+    let n=counts&&counts[role]!=null?counts[role]:def;
+    n=Math.max(min!==undefined?Math.max(lo,min):lo,Math.min(hi,n));
+    return Math.max(n,k?k.cans.length:0);
+  };
+  // Add cans from gen() until the list holds n, skipping repeats.
+  function topUp(list,n,gen){
+    for(let t=0;list.length<n&&t<30;t++){const p=gen(list);if(p&&!has(list,p)){list.push(p);used.add(p.code);}}
+    return list;
+  }
   function fillAt(hue,count,pool){
     let spread=22,c=nearP(pool,hue,spread,18,94);
-    while(c.length<count+1&&spread<45){spread+=6;c=nearP(pool,hue,spread,15,94);}
+    while(c.length<count+1&&spread<60){spread+=6;c=nearP(pool,hue,spread,15,94);}
     if(pool!==chrom&&c.length<count)c=pool.slice();
+    if(count===1){const m=c.filter(p=>p.l>=35&&p.l<=75);const s=m.length?m:c;return s.length?[pick('fill',s)]:[];}
     return spaced(c,count);
   }
-  function darkAt(hue){
+  function darkAt(hue,role){
     let spread=25,c=near(hue,spread,0,38).filter(free);
     while(c.length<1&&spread<60){spread+=8;c=near(hue,spread,0,42).filter(free);}
     c.sort((a,b)=>a.l-b.l);
-    return c.length?c[rnd(Math.min(2,c.length))]:BLACK;
+    return c.length?c[rnd(role,Math.min(2,c.length))]:BLACK;
   }
-  function lightAt(hue){
+  function lightAt(hue,role){
     let spread=30,c=near(hue,spread,72,96);
     while(c.length<1&&spread<70){spread+=10;c=near(hue,spread,68,96);}
-    return c.length?pick(c):WHITE;
+    return c.length?pick(role,c):WHITE;
   }
-  function midAt(hue){let c=near(hue,25,35,75);if(!c.length)c=near(hue,45,30,80);return c.length?pick(c):WHITE;}
-  function bgSprays(hue,dark){
+  function midAt(hue,role){let c=near(hue,25,35,75);if(!c.length)c=near(hue,45,30,80);return c.length?pick(role,c):WHITE;}
+  function bgSprays(hue,dark,n){
     const lo=dark?[4,40]:[55,95];
-    let spread=28,c=near(hue,spread,lo[0],lo[1]);
-    while(c.length<3&&spread<55){spread+=8;c=near(hue,spread,lo[0],lo[1]);}
-    const s=spaced(c,3);
-    if(s.length<3){neutrals.filter(p=>dark?p.l<45:p.l>55).slice(0,3-s.length).forEach(p=>s.push(p));}
+    let spread=28,c=near(hue,spread,lo[0],lo[1]).filter(free);
+    while(c.length<n&&spread<55){spread+=8;c=near(hue,spread,lo[0],lo[1]).filter(free);}
+    const s=spaced(c,n);
+    if(s.length<n){neutrals.filter(p=>free(p)&&!has(s,p)&&(dark?p.l<45:p.l>55)).slice(0,n-s.length).forEach(p=>s.push(p));}
     return s;
   }
-  // A can for a locked role: the exact can, or one from the locked family closest to the scheme's ideal hue.
-  function lockedPick(k,ideal,lo,hi){
-    if(k.can)return k.can;
+  // A can from a locked family, closest to the scheme's ideal hue, not already used.
+  function lockedPick(role,k,ideal,lo,hi,skip){
     const all=famPool(k.fam);
-    let pool=all.filter(free);if(!pool.length)pool=all.slice();
+    let pool=all.filter(p=>free(p)&&!(skip&&has(skip,p)));if(!pool.length)pool=all.filter(p=>!(skip&&has(skip,p)));
     let c=pool.filter(p=>p.l>=lo&&p.l<=hi);
     if(!c.length){const gap=p=>p.l<lo?lo-p.l:p.l-hi;c=pool.slice().sort((a,b)=>gap(a)-gap(b)).slice(0,3);}
     if(!all.neutral)c.sort((a,b)=>hueDist(a.w,ideal)-hueDist(b.w,ideal));
     c=c.slice(0,3);
-    return c.length?pick(c):null;
+    return c.length?pick(role,c):null;
   }
 
   // ---- fill ----
   const fl=L.fill;
-  const fpool=fl&&!fl.can?famPool(fl.fam):chrom;
-  let fill=[],home=0,title='',desc='',tip='',fillNote='Fill (light → dark fade order)',bgDark=false,clashB=[];
+  const fpool=fl&&fl.fam?famPool(fl.fam):chrom;
+  const sortedFill=type!=='route'&&type!=='clash';
+  const fillDef={analogous:4,complementary:3,split:3,triadic:3,mono:4,route:plan.fo?plan.fo.length:3,clash:4}[type];
+  const nFill=want('fill',fillDef,sortedFill?1:2);
+  let fill=[],title='',desc='',tip='',fillNote='Fill (light → dark fade order)',bgDark=false,clashB=[];
   if(type==='analogous'){
     title='Analogous';desc='Neighbouring hues, deliberate light-to-dark run.';
-    fill=fillAt(base,4,fpool);bgDark=avg(fill)>50;
+    fill=fillAt(base,nFill,fpool);bgDark=avg(fill)>50;
     tip='Cool wall if the piece is warm (and vice versa) — the analogous fill glows instead of blending in.';
   }else if(type==='complementary'){
     title='Complementary';desc='Fill one side of the wheel, 3D from the direct opposite.';
-    fill=fillAt(base,3,fpool);bgDark=false;
+    fill=fillAt(base,nFill,fpool);bgDark=false;
     tip='Keyline echoes the fill so the complementary clash works twice — piece vs 3D, keyline vs wall.';
   }else if(type==='split'){
     title='Split-complementary';desc="Fill at one hue; 3D and accent from the opposite hue's two neighbours.";
-    fill=fillAt(base,3,fpool);bgDark=avg(fill)>45;
+    fill=fillAt(base,nFill,fpool);bgDark=avg(fill)>45;
     tip='Accent only on shines and force fields — it is the split, not a fill colour.';
   }else if(type==='triadic'){
     title='Triadic';desc='Three hues evenly spaced. One dominates the fill, one owns the 3D, one stays rare.';
-    fill=fillAt(base,3,fpool);bgDark=true;
+    fill=fillAt(base,nFill,fpool);bgDark=true;
     tip='Equal thirds fight each other — keep the accent to three shines max.';
   }else if(type==='mono'){
-    title='Mono + accent';desc='One hue in four values, one loud accent reserved for highlights.';
-    fill=fillAt(base,4,fpool);bgDark=true;
-    tip='The accent only works if it is rare — keyline and a few shines, never a fourth fill.';
+    title='Mono + accent';desc='One hue in several values, one loud accent reserved for highlights.';
+    fill=fillAt(base,nFill,fpool);bgDark=true;
+    tip='The accent only works if it is rare — keyline and a few shines, never another fill.';
   }else if(type==='route'){
     title='Multi-hue fade';desc='Different hues routed around the wheel — never jumping across it.';
     const steps=plan.fo.length;
     for(let i=0;i<steps;i++){
       const hue=base+plan.fo[i];
-      const pool=(fl&&!fl.can&&i<2)?fpool:chrom;
-      let cands=nearP(pool,hue,20,15,95).filter(p=>!fill.some(f=>f.code===p.code));
-      if(!cands.length&&pool!==chrom)cands=pool.filter(p=>!fill.some(f=>f.code===p.code));
+      const pool=(fl&&fl.fam&&i<2)?fpool:chrom;
+      let cands=[];for(let sp=20;!cands.length&&sp<=40;sp+=10)cands=nearP(pool,hue,sp,15,95).filter(p=>!has(fill,p));
+      if(!cands.length&&pool!==chrom)cands=pool.filter(p=>!has(fill,p));
       if(cands.length){
         const want=85-(70*i/(steps-1));let best=cands[0],bd=1e9;
         cands.forEach(p=>{const d=Math.abs(p.l-want);if(d<bd){bd=d;best=p;}});
         fill.push(best);}
     }
-    home=Math.min(2,fill.length);bgDark=true;
+    bgDark=true;
     tip='Fade in the listed order only — skipping a step on the wheel is what makes mud.';
   }else{
     title='Hard-break clash';desc='Two opposing families — no fading, clean cut lines between blocks.';
     fillNote='Fill (blocks — alternate light/dark, ~70/30 split)';
-    let ac=nearP(fpool,base,25,20,90);if(fpool!==chrom&&ac.length<2)ac=fpool.slice();
-    const a=spaced(ac,2);
-    clashB=spaced(near(base+plan.oppo,25,20,90).filter(p=>!a.some(f=>f.code===p.code)),2);
-    fill=[...a,...clashB];home=a.length;bgDark=false;
+    const na=Math.ceil(nFill/2),nb=nFill-na;
+    let ac=[];for(let sp=25;ac.length<na&&sp<=45;sp+=10)ac=nearP(fpool,base,sp,20,90);
+    if(fpool!==chrom&&ac.length<na)ac=fpool.slice();
+    const a=spaced(ac,na);
+    let bc=[];for(let sp=25;bc.length<nb&&sp<=45;sp+=10)bc=near(base+plan.oppo,sp,20,90).filter(p=>!has(a,p));
+    clashB=spaced(bc,nb);
+    fill=[...a,...clashB];bgDark=false;
     tip='Neutral-ish wall lets the clash carry everything. Black cut lines between blocks, no blends.';
   }
-  if(fl&&fl.can&&!fill.some(p=>p.code===fl.can.code)){ // exact can must appear in the fill run
-    const idx=(type==='route'||type==='clash')?[...Array(home).keys()]:fill.map((_,i)=>i);
-    if(!idx.length){fill.unshift(fl.can);}
-    else{let bi=idx[0],bd=1e9;idx.forEach(i=>{const d=Math.abs(fill[i].l-fl.can.l);if(d<bd){bd=d;bi=i;}});fill[bi]=fl.can;}
-    if(type!=='route'&&type!=='clash')fill.sort((a,b)=>b.l-a.l);
+  // Locked fill cans take the place of the generated can nearest them in lightness and hue.
+  if(fl&&fl.cans.length){
+    const fixed=new Set();
+    fl.cans.forEach(c=>{
+      if(has(fill,c)){fixed.add(c.code);return;}
+      const idx=fill.map((_,i)=>i).filter(i=>!fixed.has(fill[i].code));
+      if(!idx.length){fill.push(c);fixed.add(c.code);return;}
+      let bi=idx[0],bd=1e9;
+      idx.forEach(i=>{const p=fill[i];const d=Math.abs(p.l-c.l)+(isNeutralCan(c)||isNeutralCan(p)?0:hueDist(p.h,c.h)*0.7);if(d<bd){bd=d;bi=i;}});
+      if(type==='clash')clashB=clashB.map(p=>p.code===fill[bi].code?c:p);
+      fill[bi]=c;fixed.add(c.code);
+    });
+    if(sortedFill)fill.sort((a,b)=>b.l-a.l);
   }
   if(!fill.length)return null;
   fill.forEach(p=>used.add(p.code));
 
-  // ---- 3D ----
-  const d3Hue=hueOf('d3',plan.d3);
-  const d3=[L.d3?(lockedPick(L.d3,d3Hue,0,38)||BLACK):darkAt(d3Hue)];
+  // ---- 3D: one can, or a run from lighter (next to the letter) to darker ----
+  const d3Hue=hueOf('d3',plan.d3),k3=L.d3,nD3=want('d3',1);
+  let d3=k3?k3.cans.slice():[];
   d3.forEach(p=>used.add(p.code));
+  if(d3.length<nD3){
+    if(k3&&k3.fam)topUp(d3,nD3,list=>lockedPick('d3',k3,d3Hue,0,nD3>1?55:38,list)||BLACK);
+    else if(nD3-d3.length===1)topUp(d3,nD3,()=>darkAt(d3Hue,'d3'));
+    else{
+      let spread=25,c=near(d3Hue,spread,0,55).filter(p=>free(p)&&!has(d3,p));
+      while(c.length<nD3-d3.length&&spread<70){spread+=10;c=near(d3Hue,spread,0,60).filter(p=>free(p)&&!has(d3,p));}
+      spaced(c,nD3-d3.length).forEach(p=>{d3.push(p);used.add(p.code);});
+      topUp(d3,nD3,()=>darkAt(d3Hue,'d3'));
+    }
+  }
+  if(d3.length>1)d3.sort((a,b)=>b.l-a.l);
 
-  // ---- highlight / accent ----
-  let hi=[WHITE],acc=[];
-  if(L.highlight){hi=[lockedPick(L.highlight,hueOf('highlight',typeof plan.acc==='number'?plan.acc:0),60,100)||WHITE];}
-  else if(plan.acc==='fluo')acc=[pick(fluos)];
-  else if(plan.acc==='clash'){if(rng()<.4&&CHROME)acc=[CHROME];}
-  else if(typeof plan.acc==='number')acc=[midAt(base+plan.acc)];
+  // ---- highlight / accent: the lightest can is the highlight, the rest are accents ----
+  const kh=L.highlight;
+  let acc0=null;
+  if(plan.acc==='fluo')acc0=pick('highlight',fluos);
+  else if(plan.acc==='clash'){if(R.highlight()<.4&&CHROME)acc0=CHROME;}
+  else if(typeof plan.acc==='number')acc0=midAt(base+plan.acc,'highlight');
+  const nHi=want('highlight',kh&&kh.fam?1:1+(acc0?1:0));
+  const hiIdeal=hueOf('highlight',typeof plan.acc==='number'?plan.acc:0);
+  let hl=kh?kh.cans.slice():[];
+  hl.forEach(p=>used.add(p.code));
+  topUp(hl,nHi,list=>{
+    if(kh&&kh.fam)return lockedPick('highlight',kh,hiIdeal,60,100,list)||WHITE;
+    if(!has(list,WHITE))return WHITE;
+    if(acc0&&!has(list,acc0))return acc0;
+    if(plan.acc==='fluo'){const f=fluos.filter(p=>!has(list,p));if(f.length)return pick('highlight',f);}
+    const o=plan.H[rnd('highlight',plan.H.length)];
+    const c=near(base+o,35,40,96).filter(p=>free(p)&&!has(list,p));
+    return c.length?pick('highlight',c):null;
+  });
+  if(hl.length>1)hl.sort((a,b)=>b.l-a.l);
+  const hi=hl.slice(0,1),acc=hl.slice(1);
 
   // ---- background ----
   let em,emLabel,sprays;
-  const bk=L.background;
+  const bk=L.background,nWall=want('background',3);
   if(bk){
     const ideal=hueOf('background',plan.bg);
-    const rep=bk.can||lockedPick(bk,ideal,28,60);
+    const firstCan=bk.cans.find(p=>!isNeutralCan(p))||bk.cans[0];
+    const rep=firstCan||lockedPick('background',bk,ideal,28,60);
     em=rep.hex;bgDark=rep.l<50;
-    const all=famPool(rep.fam&&bk.can?rep.fam:bk.fam);
-    const pool=all.filter(p=>free(p)&&(!bk.can||p.code!==bk.can.code));
+    sprays=bk.cans.slice();sprays.forEach(p=>used.add(p.code));
+    const all=famPool(bk.fam||rep.fam);
+    const pool=all.filter(p=>free(p)&&!has(sprays,p));
     let c=all.neutral?pool:pool.filter(p=>hueDist(p.w,rep.w)<=45);
-    if(c.length<2)c=pool;
-    const n=bk.can?2:3,sh=c.slice();
-    for(let i=sh.length-1;i>0;i--){const j=rnd(i+1);[sh[i],sh[j]]=[sh[j],sh[i]];}
-    sprays=sh.slice(0,n).sort((a,b)=>b.l-a.l);
-    if(bk.can)sprays.unshift(bk.can);
-    emLabel=bk.can?('Emulsion to match '+bk.can.name):(bk.fam[0].toUpperCase()+bk.fam.slice(1)+' emulsion');
+    if(c.length<nWall-sprays.length)c=pool;
+    const sh=c.slice();
+    for(let i=sh.length-1;i>0;i--){const j=rnd('background',i+1);[sh[i],sh[j]]=[sh[j],sh[i]];}
+    const extra=sh.slice(0,Math.max(0,nWall-sprays.length)).sort((a,b)=>b.l-a.l);
+    sprays=[...sprays,...extra];
+    emLabel=firstCan&&!bk.fam?('Emulsion to match '+firstCan.name):(bk.fam?bk.fam[0].toUpperCase()+bk.fam.slice(1)+' emulsion':'Emulsion to match '+rep.name);
   }else{
     const bgHue=base+plan.bg;
     em=emulsion(bgHue,bgDark);emLabel=(bgDark?'Dark':'Light')+' emulsion';
-    sprays=bgSprays(bgHue,bgDark).filter(free);
+    sprays=bgSprays(bgHue,bgDark,nWall);
   }
+  sprays.forEach(p=>used.add(p.code));
 
   // ---- outline ----
-  const outline=L.outline?(lockedPick(L.outline,hueOf('outline',0),0,30)||BLACK):BLACK;
+  const ko=L.outline,nOl=want('outline',1);
+  const outline=ko?ko.cans.slice():[];
+  topUp(outline,nOl,list=>{
+    if(ko&&ko.fam)return lockedPick('outline',ko,hueOf('outline',0),0,30,list)||BLACK;
+    if(!has(list,BLACK))return BLACK;
+    return darkAt(base+plan.H[rnd('outline',plan.H.length)],'outline');
+  });
 
   // ---- keyline: always contrasts the wall ----
-  let key;
-  if(L.keyline)key=lockedPick(L.keyline,hueOf('keyline',0),bgDark?68:0,bgDark?100:40);
-  if(!key){
-    if(type==='analogous')key=bgDark?lightAt(base):darkAt(base);
-    else if(type==='complementary')key=bgDark?fill[0]:fill[fill.length-1];
-    else if(type==='split')key=bgDark?lightAt(base+210):darkAt(base);
-    else if(type==='triadic')key=bgDark?lightAt(base):darkAt(base);
-    else if(type==='mono')key=acc[0]||hi[0];
-    else if(type==='route')key=bgDark?lightAt(base):darkAt(base);
-    else key=clashB[0]||fill[0];
-  }
+  const kk=L.keyline,nKey=want('keyline',1);
+  const key=kk?kk.cans.slice():[];
+  let defKey;
+  if(type==='analogous')defKey=bgDark?lightAt(base,'keyline'):darkAt(base,'keyline');
+  else if(type==='complementary')defKey=bgDark?fill[0]:fill[fill.length-1];
+  else if(type==='split')defKey=bgDark?lightAt(base+210,'keyline'):darkAt(base,'keyline');
+  else if(type==='triadic')defKey=bgDark?lightAt(base,'keyline'):darkAt(base,'keyline');
+  else if(type==='mono')defKey=acc[0]||hi[0];
+  else if(type==='route')defKey=bgDark?lightAt(base,'keyline'):darkAt(base,'keyline');
+  else defKey=clashB[0]||fill[0];
+  topUp(key,nKey,list=>{
+    if(kk&&kk.fam)return lockedPick('keyline',kk,hueOf('keyline',0),bgDark?68:0,bgDark?100:40,list);
+    if(!list.length)return defKey;
+    const o=plan.H[rnd('keyline',plan.H.length)],lo=bgDark?68:0,hi=bgDark?100:40;
+    let c=near(base+o,40,lo,hi).filter(p=>!has(list,p));
+    if(!c.length)c=[...chrom,...neutrals].filter(p=>p.l>=lo&&p.l<=hi&&!has(list,p));
+    return c.length?pick('keyline',c):null;
+  });
+  if(!key.length)key.push(defKey);
 
   const locked={};ROLES.forEach(r=>{if(L[r])locked[r]=true;});
   return {type,title,desc,fill,fillNote,d3,hi,acc,outline,key,em,emLabel,bgDark,sprays,tip,locked};
 }
 
-function generate(type,locks,rng){
+function generate(type,locks,rng,counts){
   rng=rng||Math.random;
   const L=resolveLocks(locks);
-  for(const plan of variants(type,rng,!!(L.fill&&!L.fill.neutral))){
+  for(const plan of variants(type,rng,!!(L.fill&&L.fill.famHue!==null),counts)){
     const sol=solveBase(plan,L,rng);
-    if(sol){const s=buildScheme(type,plan,sol,L,rng);if(s)return s;}
+    if(sol){const s=buildScheme(type,plan,sol,L,rng,counts);if(s)return s;}
   }
   return null;
 }
-function hasLocks(locks){return ROLES.some(r=>locks&&locks[r]);}
-function lockText(role,k){const r=role==='d3'?'3D':role==='background'?'wall':role;return r+' '+(k.can?(byCode(k.can)?byCode(k.can).name:k.can):k.family);}
+function hasLocks(locks){return ROLES.some(r=>normLock(locks&&locks[r]));}
+function lockText(role,k){
+  const r=role==='d3'?'3D':role==='background'?'wall':role,n=normLock(k);
+  const parts=[...(n.family?[n.family]:[]),...n.cans.map(p=>p.name)];
+  return r+' '+parts.join(' + ');
+}
 // One scheme per type that fits the locks. If nothing fits, name the pair of locks that can't be reconciled.
-function generateAll(locks,rng){
+function generateAll(locks,rng,counts){
   rng=rng||Math.random;
-  const schemes=TYPES.map(t=>generate(t.id,locks,rng)).filter(Boolean);
+  const schemes=TYPES.map(t=>generate(t.id,locks,rng,counts)).filter(Boolean);
   let conflict=null;
   if(!schemes.length){
-    const set=ROLES.filter(r=>locks&&locks[r]);
-    outer:for(let i=0;i<set.length;i++)for(let j=i+1;j<set.length;j++){
-      const two={[set[i]]:locks[set[i]],[set[j]]:locks[set[j]]};
-      if(!TYPES.some(t=>generate(t.id,two,rng))){conflict=[lockText(set[i],two[set[i]]),lockText(set[j],two[set[j]])];break outer;}
+    const set=ROLES.filter(r=>normLock(locks&&locks[r]));
+    outer:for(let i=0;i<set.length;i++)for(let j=i;j<set.length;j++){
+      const two=i===j?{[set[i]]:locks[set[i]]}:{[set[i]]:locks[set[i]],[set[j]]:locks[set[j]]};
+      if(!TYPES.some(t=>generate(t.id,two,rng,counts))){conflict=i===j?[lockText(set[i],locks[set[i]])]:[lockText(set[i],two[set[i]]),lockText(set[j],two[set[j]])];break outer;}
     }
     if(!conflict)conflict=set.map(r=>lockText(r,locks[r]));
   }
   return {schemes,total:TYPES.length,conflict};
 }
 
-const Engine={PAL,TYPES,ROLES,ROLE_LABEL,FAMILIES,FAM_HEX,TOL,WHITE,BLACK,byCode,familyOf,makeRng,generate,generateAll,hasLocks,toWheel,hexToHsl};
+const Engine={PAL,TYPES,ROLES,ROLE_LABEL,FAMILIES,FAM_HEX,TOL,COUNT,WHITE,BLACK,byCode,familyOf,makeRng,generate,generateAll,hasLocks,normLock,toWheel,hexToHsl};
 </script>
 <script>
 // ---- UI ----
 const $=id=>document.getElementById(id);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-const locks={};
+const locks={},counts={},seeds={};
 let schemes={},sel=TYPES[Math.floor(Math.random()*TYPES.length)].id,conflict=null;
 const LOCK_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const OPEN_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
@@ -501,7 +589,7 @@ const OPEN_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
 function listText(s){
   const L=['Loop scheme: '+s.title];
   const add=(role,arr)=>arr.forEach(p=>L.push('• '+role+': '+p.code+' '+p.name));
-  add('Fill',s.fill);add('3D',s.d3);add('Highlight',s.hi);add('Accent',s.acc);add('Outline',[s.outline]);add('Keyline',[s.key]);
+  add('Fill',s.fill);add('3D',s.d3);add('Highlight',s.hi);add('Accent',s.acc);add('Outline',s.outline);add('Keyline',s.key);
   L.push('• Wall emulsion: match '+s.em);add('Wall spray',s.sprays);
   return L.join('\n');
 }
@@ -514,6 +602,8 @@ function fillStops(s){
   cols.forEach((c,i)=>{if(clash){out.push([i/n,c],[(i+1)/n,c]);}else out.push([n>1?i/(n-1):0,c]);});
   return out;
 }
+// With several 3D cans the drop runs from the first (next to the letter) to the last (furthest out).
+function d3At(s,k,D){const n=s.d3.length;return s.d3[Math.min(n-1,Math.floor((k-1)/D*n))].hex;}
 // Mock-up of the scheme on a wall: one letter S with every role painted where it would go.
 function previewSvg(s){
   const T=`x="200" y="302" text-anchor="middle" font-family="'Archivo Black',Impact,'Arial Black',sans-serif" font-size="300"`;
@@ -521,13 +611,13 @@ function previewSvg(s){
   const spots=[[80,90,190],[330,170,170],[170,350,190]];
   const sprayDefs=s.sprays.slice(0,3).map((p,i)=>`<radialGradient id="pb${i}"><stop offset="0" stop-color="${p.hex}" stop-opacity=".9"/><stop offset="1" stop-color="${p.hex}" stop-opacity="0"/></radialGradient>`).join('');
   const sprays=s.sprays.slice(0,3).map((p,i)=>`<circle cx="${spots[i][0]}" cy="${spots[i][1]}" r="${spots[i][2]}" fill="url(#pb${i})"/>`).join('');
-  const D=24,d3=s.d3[0].hex,ol=s.outline.hex,key=s.key.hex,hi=s.hi[0].hex,shine=(s.acc[0]||s.hi[0]).hex;
+  const D=24,ol=s.outline[0].hex,key=s.key[0].hex,hi=s.hi[0].hex,shine=(s.acc[0]||s.hi[0]).hex;
   let keyL='',olL='',d3L='';
   for(let k=0;k<=D;k+=3){
     keyL+=`<text ${T} transform="translate(${k},${k})" fill="${key}" stroke="${key}" stroke-width="26" stroke-linejoin="round">S</text>`;
     olL+=`<text ${T} transform="translate(${k},${k})" fill="${ol}" stroke="${ol}" stroke-width="11" stroke-linejoin="round">S</text>`;
   }
-  for(let k=D;k>=1;k--)d3L+=`<text ${T} transform="translate(${k},${k})" fill="${d3}" stroke="${d3}" stroke-width="1">S</text>`;
+  for(let k=D;k>=1;k--){const d3=d3At(s,k,D);d3L+=`<text ${T} transform="translate(${k},${k})" fill="${d3}" stroke="${d3}" stroke-width="1">S</text>`;}
   const star=(x,y,r)=>`<path d="M${x},${y-r}Q${x},${y} ${x+r},${y}Q${x},${y} ${x},${y+r}Q${x},${y} ${x-r},${y}Q${x},${y} ${x},${y-r}Z" fill="${shine}" stroke="${ol}" stroke-width="1.5"/>`;
   return `<svg viewBox="0 0 400 400" role="img" aria-label="Preview of the scheme on a letter S">
   <defs><linearGradient id="pf" x1="0" y1="0" x2="0" y2="1">${stops}</linearGradient>${sprayDefs}<clipPath id="pc"><text ${T}>S</text></clipPath></defs>
@@ -540,14 +630,23 @@ function previewSvg(s){
 }
 
 // Every type is generated up front so switching tabs is instant; `keep` holds one type's scheme still.
-function roll(keep){
-  TYPES.forEach(t=>{schemes[t.id]=(keep&&t.id===sel)?keep:generate(t.id,locks);});
+// Each type keeps its random seed until Generate, so changing a count only changes that section.
+function roll(keep,reseed){
+  TYPES.forEach(t=>{
+    if(reseed||seeds[t.id]===undefined)seeds[t.id]=Math.floor(Math.random()*4294967296);
+    schemes[t.id]=(keep&&t.id===sel)?keep:generate(t.id,locks,makeRng(seeds[t.id]),counts);
+  });
   const fits=TYPES.filter(t=>schemes[t.id]);
   if(!schemes[sel]&&fits.length)sel=fits[0].id;
-  conflict=fits.length?null:generateAll(locks).conflict;
+  conflict=fits.length?null:generateAll(locks,null,counts).conflict;
   draw();
 }
-function lockLabel(k){if(k.can){const p=byCode(k.can);return p.name+' '+p.code;}return cap(k.family)+' family';}
+function lockLabel(k){
+  const n=normLock(k);if(!n)return '';
+  if(!n.family&&n.cans.length===1)return n.cans[0].name+' '+n.cans[0].code;
+  const parts=[...(n.family?[cap(n.family)+' family']:[]),...(n.cans.length?[n.cans.length+(n.cans.length>1?' cans':' can')]:[])];
+  return parts.join(' + ');
+}
 function draw(){
   const s=schemes[sel],fits=TYPES.filter(t=>schemes[t.id]).length,on=hasLocks(locks);
   $('tabs').innerHTML=TYPES.map(t=>`<button class="tab" role="tab" data-type="${t.id}" aria-selected="${t.id===sel&&!!s}" ${schemes[t.id]?'':'disabled title="Does not fit your locks"'} tabindex="${t.id===sel?0:-1}">${t.label}</button>`).join('');
@@ -565,7 +664,7 @@ function draw(){
     st.textContent=`No scheme type fits ${cj} together. Unlock one of them.`;st.className='status bad';}
   else if(on){st.textContent=`${fits} of ${TYPES.length} types fit your locks.`;st.className='status';}
   else{st.textContent='';st.className='status';}
-  $('clearAll').style.visibility=on?'visible':'hidden';
+  $('clearAll').style.visibility=(on||Object.keys(counts).length)?'visible':'hidden';
   $('export').disabled=!s;
   if(!s){
     $('preview').innerHTML='<div class="empty">Nothing to paint yet. Those locks pull in directions no scheme can join up.</div>';
@@ -585,32 +684,58 @@ function pickTab(type,focus){
 function drawList(s){
   const groups=[
     ['fill','Fill',s?s.fill:[],s&&s.type==='clash'?'paint as blocks, no blends':'fade in this order'],
-    ['d3','3D',s?s.d3:[],''],
+    ['d3','3D',s?s.d3:[],s&&s.d3.length>1?'nearest the letter first':''],
     ['highlight','Highlight',s?[...s.hi,...s.acc]:[],s&&s.acc.length?'second can is the accent':''],
-    ['outline','Outline',s?[s.outline]:[],''],
-    ['keyline','Keyline',s?[s.key]:[],''],
-    ['background','Wall',s?s.sprays:[],''],
+    ['outline','Outline',s?s.outline:[],s&&s.outline.length>1?'innermost first':''],
+    ['keyline','Keyline',s?s.key:[],s&&s.key.length>1?'innermost first':''],
+    ['background','Wall',s?s.sprays:[],'sprays over the emulsion'],
   ];
   $('list').innerHTML=groups.map(([role,label,cans,note])=>{
-    const k=locks[role];
+    const k=normLock(locks[role]);
     const rows=cans.map(p=>{
-      const on=!!(k&&k.can===p.code);
+      const on=!!(k&&k.cans.some(c=>c.code===p.code));
       return `<div class="row"><span class="cantop" style="--c:${p.hex}"></span><span class="rname"><b>${p.name}</b><small>${p.code}</small></span><button class="pin" data-role="${role}" data-code="${p.code}" aria-pressed="${on}" aria-label="${on?'Unlock':'Keep'} ${p.name} as ${label.toLowerCase()}">${on?LOCK_ICON:OPEN_ICON}</button></div>`;
     }).join('');
     const em=role==='background'&&s?`<div class="row"><span class="tin" style="--c:${s.em}"></span><span class="rname"><b>${s.emLabel}</b><small>Match ${s.em} at the trade counter</small></span></div>`:'';
-    return `<section class="group"><div class="ghead"><h3>${label}</h3><span class="gnote">${note}</span><button class="choose${k?' on':''}" data-role="${role}">${k?LOCK_ICON+lockLabel(k):'Choose colour'}</button></div>${em}${rows}</section>`;
+    const [lo,hi]=COUNT[role],n=cans.length,min=Math.max(lo,k?k.cans.length:0,role==='fill'&&s&&(s.type==='route'||s.type==='clash')?2:0);
+    const max=role==='fill'&&s&&s.type==='route'?5:hi,what=role==='background'?'wall sprays':label.toLowerCase()+' colours';
+    const step=s?`<span class="step"><button data-role="${role}" data-d="-1" ${n<=min?'disabled':''} aria-label="Fewer ${what}">−</button><output aria-label="${n} ${what}">${n}</output><button data-role="${role}" data-d="1" ${n>=max?'disabled':''} aria-label="More ${what}">+</button></span>`:'';
+    return `<section class="group"><div class="ghead"><h3>${label}</h3>${step}<button class="choose${k?' on':''}" data-role="${role}">${k?LOCK_ICON+lockLabel(locks[role]):'Choose colour'}</button></div>${note?`<p class="gnote">${note}</p>`:''}${em}${rows}</section>`;
   }).join('')+(s?`<p class="tip">${s.tip}</p>`:'');
   document.querySelectorAll('.choose').forEach(b=>{b.onclick=()=>openSheet(b.dataset.role);});
   document.querySelectorAll('.pin').forEach(b=>{b.onclick=()=>togglePin(b.dataset.role,b.dataset.code);});
+  document.querySelectorAll('.step button').forEach(b=>{b.onclick=()=>stepCount(b.dataset.role,+b.dataset.d);});
 }
-// Padlock on a can: keep that exact can in that role. The scheme on screen stays put; the other types re-roll.
+// +/- on a section: every type now uses that many cans there. Other sections stay as they are.
+function stepCount(role,d){
+  const s=schemes[sel];if(!s)return;
+  const cur={fill:s.fill,d3:s.d3,highlight:[...s.hi,...s.acc],outline:s.outline,keyline:s.key,background:s.sprays}[role].length;
+  const [lo,hi]=COUNT[role];
+  counts[role]=Math.max(lo,Math.min(hi,cur+d));
+  roll();
+}
+// Padlock on a can: keep that exact can in that section, alongside any others already kept there.
+// The scheme on screen stays put; the other types fit themselves around the new lock.
 function togglePin(role,code){
-  const cur=schemes[sel];
-  if(locks[role]&&locks[role].can===code){delete locks[role];if(cur)delete cur.locked[role];}
-  else{locks[role]={can:code};if(cur)cur.locked[role]=true;}
+  const cur=schemes[sel],k=normLock(locks[role])||{family:null,cans:[]};
+  let cans=k.cans.map(p=>p.code);
+  cans=cans.includes(code)?cans.filter(c=>c!==code):[...cans,code];
+  setRole(role,k.family,cans);
+  if(cur){if(locks[role])cur.locked[role]=true;else delete cur.locked[role];}
   roll(cur);
 }
-function setLock(role,k){if(k)locks[role]=k;else delete locks[role];closeSheet();roll();}
+function setRole(role,family,cans){
+  if(!family&&!cans.length){delete locks[role];return;}
+  locks[role]={};if(family)locks[role].family=family;if(cans.length)locks[role].cans=cans;
+}
+// From the picker: a family replaces the section's family; an exact can is added to its kept cans.
+function setLock(role,k){
+  const cur=normLock(locks[role])||{family:null,cans:[]},codes=cur.cans.map(p=>p.code);
+  if(!k)delete locks[role];
+  else if(k.family)setRole(role,k.family,codes);
+  else if(!codes.includes(k.can))setRole(role,cur.family,[...codes,k.can]);
+  closeSheet();roll();
+}
 
 // picker sheet
 let sheetRole=null;
@@ -631,13 +756,13 @@ $('q').oninput=drawCans;
 $('sheetAny').onclick=()=>setLock(sheetRole,null);
 $('sheetClose').onclick=closeSheet;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
-$('clearAll').onclick=()=>{ROLES.forEach(r=>delete locks[r]);roll();};
+$('clearAll').onclick=()=>{ROLES.forEach(r=>{delete locks[r];delete counts[r];});roll();};
 
 // ---- export: an image of the scheme and a bullet list ----
 function rgba(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;}
 function paintS(ctx,s,size){ // same picture as previewSvg, drawn on a canvas
   const k=size/400,X=200,Y=302,D=24;
-  const d3=s.d3[0].hex,ol=s.outline.hex,key=s.key.hex,hi=s.hi[0].hex,shine=(s.acc[0]||s.hi[0]).hex;
+  const ol=s.outline[0].hex,key=s.key[0].hex,hi=s.hi[0].hex,shine=(s.acc[0]||s.hi[0]).hex;
   const font="300px 'Archivo Black',Impact,'Arial Black',sans-serif";
   ctx.save();ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip();ctx.scale(k,k);
   ctx.fillStyle=s.em;ctx.fillRect(0,0,400,400);
@@ -653,7 +778,7 @@ function paintS(ctx,s,size){ // same picture as previewSvg, drawn on a canvas
   };
   for(let i=0;i<=D;i+=3)txt(i,key,key,26);
   for(let i=0;i<=D;i+=3)txt(i,ol,ol,11);
-  for(let i=D;i>=1;i--)txt(i,d3,d3,1);
+  for(let i=D;i>=1;i--){const d3=d3At(s,i,D);txt(i,d3,d3,1);}
   txt(0,null,ol,11);txt(0,hi);
   const off=document.createElement('canvas');off.width=off.height=size;
   const o=off.getContext('2d');o.scale(k,k);o.font=font;o.textAlign='center';
@@ -673,7 +798,7 @@ async function exportCanvas(s){
   try{await document.fonts.load("300px 'Archivo Black'");await document.fonts.load("700 30px 'Archivo'");}catch(e){}
   const rows=[];
   const add=(role,arr)=>arr.forEach((p,i)=>rows.push({role:i?'':role,name:p.name,code:p.code,hex:p.hex}));
-  add('Fill',s.fill);add('3D',s.d3);add('Highlight',s.hi);add('Accent',s.acc);add('Outline',[s.outline]);add('Keyline',[s.key]);
+  add('Fill',s.fill);add('3D',s.d3);add('Highlight',s.hi);add('Accent',s.acc);add('Outline',s.outline);add('Keyline',s.key);
   rows.push({role:'Wall',name:s.emLabel,code:'match '+s.em,hex:s.em});
   s.sprays.forEach(p=>rows.push({role:'',name:p.name,code:p.code,hex:p.hex}));
   const W=1080,P=60,S=640,RH=76,top=P+100;
@@ -723,7 +848,7 @@ $('xCopy').onclick=async()=>{
 $('xClose').onclick=()=>$('xsheet').classList.remove('open');
 $('xsheet').onclick=e=>{if(e.target===$('xsheet'))$('xsheet').classList.remove('open');};
 
-$('go').onclick=()=>roll();
+$('go').onclick=()=>roll(null,true);
 $('export').onclick=()=>openExport(schemes[sel]);
 roll();
 </script>
