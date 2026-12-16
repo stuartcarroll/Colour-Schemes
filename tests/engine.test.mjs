@@ -219,3 +219,57 @@ test('adding or removing a colour keeps the other cans in that section and the r
   }
   assert.ok(checked > 1000, `checked ${checked}`);
 });
+
+// ---- share links ----
+const sameScheme = (a, b) => {
+  for (const r of E.ROLES) assert.deepEqual(codes(E.sectionCans(a, r)), codes(E.sectionCans(b, r)), `${a.type}: ${r} cans match`);
+  assert.equal(a.em, b.em, 'wall emulsion matches');
+  assert.equal(a.type, b.type);
+};
+
+test('share link round trip: the opened scheme matches the shared one exactly', () => {
+  const rng = E.makeRng(11);
+  const lockSets = [{}, { fill: { family: 'green' }, background: { family: 'red' } }, { d3: { cans: ['LP-208'] }, highlight: { cans: ['LP-110', 'LP-413'] } }];
+  const countSets = [{}, { fill: 5, background: 1 }, { d3: 2, outline: 2, keyline: 3 }];
+  for (const locks of lockSets) for (const counts of countSets) for (const t of TYPE_IDS) {
+    const seed = Math.floor(rng() * 4294967296);
+    const s = E.generate(t, locks, E.makeRng(seed), counts);
+    if (!s) continue;
+    const q = E.encodeShare(s, locks, counts, seed);
+    assert.ok(q.length < 200, `short link (${q.length} chars): ${q}`);
+    const d = E.decodeShare('https://schemes.stuc.dev/?' + q);
+    assert.equal(d.type, t);
+    assert.equal(d.seed, seed >>> 0);
+    assert.deepEqual(d.counts, counts);
+    for (const [r, k] of Object.entries(locks)) {
+      assert.deepEqual(d.locks[r].family || null, k.family || null);
+      assert.deepEqual(d.locks[r].cans || [], k.cans || []);
+    }
+    const back = E.restoreShare(d).scheme;
+    sameScheme(back, s);
+    assert.deepEqual(Object.keys(back.locked).sort(), Object.keys(locks).sort());
+  }
+});
+
+test('share link keeps hand-picked cans that differ from what the seed would give', () => {
+  const s = E.generate('triadic', {}, E.makeRng(3));
+  s.fill = ['LP-106', 'LP-108', 'LP-122'].map(E.byCode);
+  s.em = '#123456';
+  const back = E.restoreShare(E.decodeShare(E.encodeShare(s, {}, {}, 3))).scheme;
+  sameScheme(back, s);
+  assert.equal(back.bgDark, true);
+});
+
+test('a broken or tampered link is ignored, never thrown', () => {
+  for (const q of ['', '?', '?t=nope', 't=split&f=zzz.999*.<script>&w=GGGGGG&n=f99.x3&s=!!']) {
+    const d = E.decodeShare(q);
+    if (d) {
+      assert.deepEqual(d.cans.fill, []);
+      assert.equal(d.em, null);
+      assert.equal(d.counts.fill, 6, 'count is clamped');
+      assert.equal(d.seed, null);
+      assert.ok(E.restoreShare(d).scheme, 'still shows a scheme');
+    }
+  }
+  assert.equal(E.decodeShare('?t=nope'), null);
+});
