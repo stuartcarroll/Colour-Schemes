@@ -384,3 +384,45 @@ test('my scheme names the scheme types it already follows', () => {
     assert.ok(hit >= 30, `${t}: ${hit}/40 read as ${t}`);
   }
 });
+
+// ---- how much of each colour shows (amounts) ----
+test('amounts: equal by default, "more" gets a bigger band, "less" a smaller one', () => {
+  const cans = ['LP-106', 'LP-108', 'LP-110'].map(E.byCode).filter(Boolean);
+  assert.equal(cans.length, 3);
+  const eq = E.bands(cans, {});
+  eq.forEach(([a, b]) => assert.ok(Math.abs(b - a - 1 / 3) < 1e-9));
+  const more = E.bands(cans, { [cans[1].code]: 'more' });
+  assert.ok(Math.abs(more[1][1] - more[1][0] - 0.5) < 1e-9, 'more = half the run with three cans');
+  assert.equal(more[2][1], 1);
+  const less = E.bands(cans, { [cans[0].code]: 'less' });
+  assert.ok(less[0][1] - less[0][0] < 1 / 3);
+  assert.equal(E.bandAt(more, 0.3), 1);
+  assert.equal(E.bandAt(more, 0.99), 2);
+  assert.equal(E.amountOf({ x: 'bogus' }, 'x'), 'normal');
+});
+
+test('amounts: fill stops grow with the band, fade and clash both', () => {
+  const s = E.ownScheme({ fill: ['LP-106', 'LP-108', 'LP-110'] });
+  const solid = (stops, hex) => { const o = stops.filter(([, c]) => c === hex).map(([x]) => x); return Math.max(...o) - Math.min(...o); };
+  const mid = s.fill[1].hex;
+  const base = E.fillStops(s, {}), more = E.fillStops(s, { [s.fill[1].code]: 'more' });
+  assert.ok(solid(more, mid) > solid(base, mid));
+  assert.equal(base[0][0], 0); assert.equal(base[base.length - 1][0], 1);
+  for (let i = 1; i < more.length; i++) assert.ok(more[i][0] >= more[i - 1][0], 'stops in order');
+  const clash = { ...s, type: 'clash' };
+  const cs = E.fillStops(clash, { [s.fill[0].code]: 'more' });
+  assert.ok(Math.abs(cs[1][0] - 0.5) < 1e-9, 'clash block is half the letter');
+});
+
+test('amounts: travel in share links and old links have none', () => {
+  const s = E.ownScheme({ fill: ['LP-106', 'LP-108', 'LP-110'], d3: ['LP-104', 'LP-208'].filter(c => E.byCode(c)) });
+  const amt = { fill: { [s.fill[1].code]: 'more', [s.fill[2].code]: 'less' }, d3: {} };
+  const q = E.encodeShare(s, {}, {}, null, amt);
+  assert.match(q, /fa=nml/);
+  assert.doesNotMatch(q, /da=/);
+  const d = E.decodeShare(q);
+  assert.deepEqual(d.amounts.fill, amt.fill);
+  assert.doesNotMatch(E.encodeShare(s, {}, {}, null, {}), /fa=/);
+  assert.deepEqual(E.decodeShare(E.encodeShare(s, {}, {}, null)).amounts.fill, {});
+  assert.deepEqual(E.decodeShare(q.replace('fa=nml', 'fa=zzzzzzm')).amounts.fill, {}, 'junk ignored');
+});

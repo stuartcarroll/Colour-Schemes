@@ -66,6 +66,10 @@ label.wide[hidden]{display:none}
 .rname b{display:block;font-size:1.15rem;font-weight:700;font-stretch:75%;line-height:1.15}
 .rname small{display:block;color:var(--dim);font-size:.86rem}
 .pin,.del{width:44px;height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:none;border:1.5px solid var(--line);border-radius:4px;color:var(--dim)}
+.amt{width:36px;height:44px;flex-shrink:0;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:0 0 11px;background:none;border:1.5px solid var(--line);border-radius:4px}
+.amt i{display:block;width:6px;border-radius:1px;background:var(--line)}
+.amt i:nth-child(1){height:8px}.amt i:nth-child(2){height:14px}.amt i:nth-child(3){height:20px}
+.amt i.on{background:var(--ink)}
 .pin[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 @keyframes fresh{from{background:var(--paper)}to{background:transparent}}
 .row.new{animation:fresh 1.6s ease-out;border-radius:4px}
@@ -80,7 +84,7 @@ label.wide[hidden]{display:none}
 
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.open{display:flex}
-.panel{background:var(--sheet);border-radius:8px 8px 0 0;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;padding:16px 16px 0}
+.panel{background:var(--sheet);border-radius:8px 8px 0 0;width:100%;max-width:560px;max-height:88%;display:flex;flex-direction:column;padding:16px 16px 0}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .sheet-head h3{font-size:1.3rem;font-weight:800;font-stretch:75%}
 .wide{width:100%;min-height:48px;background:none;border:1.5px solid var(--ink);border-radius:4px;font-size:.95rem;font-weight:600;margin-bottom:14px}
@@ -89,6 +93,13 @@ label.wide[hidden]{display:none}
 .fam{display:flex;align-items:center;gap:8px;background:none;border:1.5px solid var(--line);border-radius:4px;padding:6px 8px;font-size:.95rem;font-weight:700;font-stretch:75%;min-height:48px}
 .fam .cantop{width:30px;height:30px}
 #q{width:100%;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;padding:11px;font-family:inherit;font-size:1rem;margin-bottom:6px}
+.panel.searching .find-hide{display:none}
+/* Phones: the can picker hangs from the top of the screen, search box near the top and results right under it,
+   so the keyboard (which comes up from the bottom and can't always be detected) never covers them. */
+@media (max-width:899px){
+  #sheet{align-items:flex-start}
+  #sheet .panel{border-radius:0 0 8px 8px;max-height:92%;padding-top:calc(12px + env(safe-area-inset-top))}
+}
 .canlist{overflow-y:auto;flex:1;min-height:120px;padding-bottom:16px}
 .canrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:7px 0}
 .canrow .cantop{width:34px;height:34px}
@@ -109,7 +120,7 @@ label.wide[hidden]{display:none}
   .actions{position:static;border-top:none;padding:14px 0 0;background:none}
   .list .group:first-child{border-top:none;padding-top:0}
   .sheet{align-items:center}
-  .panel{border-radius:8px;max-height:80vh}
+  .panel{border-radius:8px;max-height:80%}
 }
 </style>
 </head>
@@ -134,10 +145,10 @@ label.wide[hidden]{display:none}
 <input type="color" id="emPick" class="empick" aria-label="Pick the emulsion colour" tabindex="-1">
 <div class="sheet" id="sheet"><div class="panel">
   <div class="sheet-head"><h3 id="sheetTitle">Lock</h3><button class="link" id="sheetClose">Close</button></div>
-  <button class="wide" id="sheetAny">Unlock this section</button>
-  <label class="wide" id="sheetEm" for="emPick" hidden><span class="tin" id="sheetEmTin" style="--c:#E6E6E6;width:28px;height:28px"></span>Pick any emulsion colour</label>
-  <div class="label" id="famLabel">A colour family</div>
-  <div class="fams" id="fams"></div>
+  <button class="wide find-hide" id="sheetAny">Unlock this section</button>
+  <label class="wide find-hide" id="sheetEm" for="emPick" hidden><span class="tin" id="sheetEmTin" style="--c:#E6E6E6;width:28px;height:28px"></span>Pick any emulsion colour</label>
+  <div class="label find-hide" id="famLabel">A colour family</div>
+  <div class="fams find-hide" id="fams"></div>
   <div class="label" id="canLabel">Or add an exact can</div>
   <input id="q" type="search" placeholder="Search by name or LP code" autocomplete="off">
   <div class="canlist" id="canlist"></div>
@@ -631,7 +642,10 @@ const SHARE_N={f:'fill',d:'d3',h:'highlight',o:'outline',k:'keyline',w:'backgrou
 const shareCode=c=>c.replace(/^LP-/,'');
 const unshareCode=t=>byCode(/^\d+$/.test(t)?'LP-'+t:t.toUpperCase());
 function sectionCans(s,role){return {fill:s.fill,d3:s.d3,highlight:[...s.hi,...s.acc],outline:s.outline,keyline:s.key,background:s.sprays}[role];}
-function encodeShare(s,locks,counts,seed){
+// Amounts travel as fa=/da=: one letter per can in the section's order (n normal, m more, l less), only when
+// any can isn't normal. Older links have none and open with every can at normal.
+const AMOUNT_KEY={fill:'fa',d3:'da'},AMOUNT_CH={normal:'n',more:'m',less:'l'},AMOUNT_UN={n:'normal',m:'more',l:'less'};
+function encodeShare(s,locks,counts,seed,amt){
   const out=['t='+s.type];
   ROLES.forEach(role=>{
     const k=normLock(locks&&locks[role])||{family:null,cans:[]},kept=new Set(k.cans.map(p=>p.code));
@@ -641,6 +655,10 @@ function encodeShare(s,locks,counts,seed){
     sectionCans(s,role).forEach(p=>{items.push(shareCode(p.code)+(kept.has(p.code)?'*':''));kept.delete(p.code);});
     kept.forEach(c=>items.push(shareCode(c)+'*')); // a padlocked can not on this card still travels
     out.push(SHARE_KEY[role]+'='+items.join('.'));
+  });
+  AMOUNT_ROLES.forEach(role=>{
+    const a=sectionCans(s,role).map(p=>amountOf(amt&&amt[role],p.code));
+    if(a.some(x=>x!=='normal'))out.push(AMOUNT_KEY[role]+'='+a.map(x=>AMOUNT_CH[x]).join(''));
   });
   const n=ROLES.filter(r=>counts&&counts[r]!=null).map(r=>SHARE_KEY[r]+counts[r]);
   if(n.length)out.push('n='+n.join('.'));
@@ -671,7 +689,14 @@ function decodeShare(q){
     const role=SHARE_N[m[1]],[lo,hi]=COUNT[role];counts[role]=Math.max(lo,Math.min(hi,+m[2]));
   });
   const sd=P.get('s'),seed=sd&&/^[0-9a-z]{1,7}$/.test(sd)?parseInt(sd,36)>>>0:null;
-  return {type,locks,counts,cans,em,seed};
+  const amounts={};
+  AMOUNT_ROLES.forEach(role=>{
+    amounts[role]={};
+    [...(P.get(AMOUNT_KEY[role])||'')].slice(0,cans[role].length).forEach((ch,i)=>{
+      const a=AMOUNT_UN[ch];if(a&&a!=='normal')amounts[role][cans[role][i]]=a;
+    });
+  });
+  return {type,locks,counts,cans,em,seed,amounts};
 }
 // Rebuilds exactly the scheme that was shared: same type, same cans in the same order, same wall.
 function restoreShare(d,rng){
@@ -740,7 +765,35 @@ function matchTypes(s){
   return TYPES.filter(t=>variants(t.id,fixed,false,null).some(plan=>solveBase(plan,L,fixed,MATCH_TOL))).map(t=>t.id);
 }
 
-const Engine={OWN_EM,OWN_START,ownScheme,picksOf,lockedScheme,matchTypes,PAL,TYPES,ROLES,ROLE_LABEL,FAMILIES,FAM_HEX,TOL,COUNT,WHITE,BLACK,byCode,familyOf,makeRng,generate,generateAll,hasLocks,normLock,toWheel,hexToHsl,encodeShare,decodeShare,restoreShare,sectionCans};
+// ---- How much of each colour shows: per can, less, normal (the default) or more. Used for the fill and the 3D.
+// Each can gets a band of the run in proportion to its weight. Tapping cycles normal → more → less.
+const AMOUNT={less:1,normal:2,more:4},AMOUNT_NEXT={normal:'more',more:'less',less:'normal'};
+const AMOUNT_ROLES=['fill','d3'];
+const amountOf=(amt,code)=>(amt&&AMOUNT[amt[code]])?amt[code]:'normal';
+// [start,end] of each can's band, 0..1, in the order given.
+function bands(cans,amt){
+  const w=cans.map(p=>AMOUNT[amountOf(amt,p.code)]),t=w.reduce((a,b)=>a+b,0)||1;let x=0;
+  return w.map(v=>{const b=[x/t,(x+v)/t];x+=v;return b;});
+}
+// Which band a point 0..1 along the run falls in.
+function bandAt(bs,t){for(let i=0;i<bs.length;i++)if(t<bs[i][1])return i;return bs.length-1;}
+// Fill gradient stops, shared by the on-page preview and the exported image. A fade holds each colour solid
+// through the middle half of its band and blends across the edges; clash paints hard blocks the size of each band.
+const FADE_EDGE=0.25;
+function fillStops(s,amt){
+  const clash=s.type==='clash';
+  let cans=s.fill.slice();
+  if(clash&&cans.length===4)cans=[cans[0],cans[2],cans[1],cans[3]]; // alternate the two families
+  const bs=bands(cans,amt),n=cans.length,out=[];
+  cans.forEach((p,i)=>{
+    const [a,b]=bs[i],q=(b-a)*FADE_EDGE;
+    if(clash)out.push([a,p.hex],[b,p.hex]);
+    else out.push([i===0?0:a+q,p.hex],[i===n-1?1:b-q,p.hex]);
+  });
+  return out;
+}
+
+const Engine={AMOUNT,AMOUNT_NEXT,AMOUNT_ROLES,amountOf,bands,bandAt,fillStops,OWN_EM,OWN_START,ownScheme,picksOf,lockedScheme,matchTypes,PAL,TYPES,ROLES,ROLE_LABEL,FAMILIES,FAM_HEX,TOL,COUNT,WHITE,BLACK,byCode,familyOf,makeRng,generate,generateAll,hasLocks,normLock,toWheel,hexToHsl,encodeShare,decodeShare,restoreShare,sectionCans};
 </script>
 <script>
 // ---- UI ----
@@ -751,6 +804,8 @@ let schemes={},sel=TYPES[Math.floor(Math.random()*TYPES.length)].id,conflict=nul
 // Two modes: 'own' is the scheme you build by hand (the default); 'suggest' is the generated types, built
 // around whatever you padlock. Padlocks and family locks are shared by both.
 let mode='own',own=ownScheme(OWN_START);
+const amountsSet=()=>AMOUNT_ROLES.some(r=>Object.keys(amounts[r]).length);
+let amounts={fill:{},d3:{}}; // how much of each can shows, by section and can code; normal when absent
 const cur=()=>mode==='own'?own:schemes[sel];
 const LOCK_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const DEL_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -764,17 +819,9 @@ function listText(s){
   L.push('• Wall emulsion: match '+s.em);add('Wall spray',s.sprays);
   return L.join('\n');
 }
-// Fill gradient stops, shared by the on-page preview and the exported image.
-function fillStops(s){
-  const clash=s.type==='clash';
-  let cols=s.fill.map(p=>p.hex);
-  if(clash&&cols.length===4)cols=[cols[0],cols[2],cols[1],cols[3]]; // alternate the two families
-  const n=cols.length,out=[];
-  cols.forEach((c,i)=>{if(clash){out.push([i/n,c],[(i+1)/n,c]);}else out.push([n>1?i/(n-1):0,c]);});
-  return out;
-}
 // With several 3D cans the drop runs from the first (next to the letter) to the last (furthest out).
-function d3At(s,k,D){const n=s.d3.length;return s.d3[Math.min(n-1,Math.floor((k-1)/D*n))].hex;}
+// Each 3D can takes a share of the drop set by its amount.
+function d3At(s,k,D){return s.d3[bandAt(bands(s.d3,amounts.d3),(k-1)/D)].hex;}
 // A hand-built scheme may have empty sections. Paint them as bare primer so the letter still reads:
 // pale fill, grey 3D, no keyline, and the outline falls back to the 3D colour.
 const GHOST_FILL='#ECECE9',GHOST_D3='#8A8A87';
@@ -788,7 +835,7 @@ function paintable(s){
 function previewSvg(s){
   s=paintable(s);
   const T=`x="200" y="302" text-anchor="middle" font-family="'Archivo Black',Impact,'Arial Black',sans-serif" font-size="300"`;
-  const stops=fillStops(s).map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('');
+  const stops=fillStops(s,amounts.fill).map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('');
   const spots=[[80,90,190],[330,170,170],[170,350,190]];
   const sprayDefs=s.sprays.slice(0,3).map((p,i)=>`<radialGradient id="pb${i}"><stop offset="0" stop-color="${p.hex}" stop-opacity=".9"/><stop offset="1" stop-color="${p.hex}" stop-opacity="0"/></radialGradient>`).join('');
   const sprays=s.sprays.slice(0,3).map((p,i)=>`<circle cx="${spots[i][0]}" cy="${spots[i][1]}" r="${spots[i][2]}" fill="url(#pb${i})"/>`).join('');
@@ -839,7 +886,7 @@ function drawOwn(){
   const m=matchTypes(own),st=$('status');st.className='status';
   st.textContent=m===null?'':m.length?'Reads as '+(m.length>1?m.slice(0,-1).map(typeLabel).join(', ')+' or '+typeLabel(m[m.length-1]):typeLabel(m[0]))+'.'
     :"Doesn't follow one colour theory. That's fine, it's yours.";
-  $('clearAll').style.visibility=(hasLocks(locks)||ownTouched())?'visible':'hidden';
+  $('clearAll').style.visibility=(hasLocks(locks)||ownTouched()||amountsSet())?'visible':'hidden';
   $('export').disabled=false;$('share').disabled=false;
   $('preview').innerHTML=previewSvg(own);
   const pins=hasLocks(locks);
@@ -865,7 +912,7 @@ function draw(){
     st.textContent=`No scheme type fits ${cj} together. Unlock one of them.`;st.className='status bad';}
   else if(on){st.textContent=`${fits} of ${TYPES.length} types fit your locks.`;st.className='status';}
   else{st.textContent='Nothing padlocked, so these are free ideas. Padlock cans to build around them.';st.className='status';}
-  $('clearAll').style.visibility=(on||Object.keys(counts).length)?'visible':'hidden';
+  $('clearAll').style.visibility=(on||Object.keys(counts).length||amountsSet())?'visible':'hidden';
   $('export').disabled=!s;$('share').disabled=!s;
   if(!s){
     // Nothing fits: still paint the padlocked cans themselves, so you can see what you've got.
@@ -886,8 +933,8 @@ function pickTab(type,focus){
 }
 function drawList(s){
   const groups=[
-    ['fill','Fill',s?s.fill:[],s&&s.type==='clash'?'paint as blocks, no blends':'fade in this order'],
-    ['d3','3D',s?s.d3:[],s&&s.d3.length>1?'nearest the letter first':''],
+    ['fill','Fill',s?s.fill:[],(s&&s.type==='clash'?'paint as blocks, no blends':'fade in this order')+(s&&s.fill.length>1?' · bars: how much of each shows':'')],
+    ['d3','3D',s?s.d3:[],s&&s.d3.length>1?'nearest the letter first · bars: how much of each shows':''],
     ['highlight','Highlight',s?[...s.hi,...s.acc]:[],s&&s.acc.length?'second can is the accent':''],
     ['outline','Outline',s?s.outline:[],s&&s.outline.length>1?'innermost first':''],
     ['keyline','Keyline',s?s.key:[],s&&s.key.length>1?'innermost first':''],
@@ -898,20 +945,24 @@ function drawList(s){
     const [lo,hi]=COUNT[role],n=cans.length;
     const own=!!(s&&s.own);
     const min=own?0:Math.max(lo,role==='fill'&&s&&(s.type==='route'||s.type==='clash')?2:0),max=role==='fill'&&s&&s.type==='route'?5:hi;
+    const amtOn=AMOUNT_ROLES.includes(role)&&n>1;
     const rows=cans.map(p=>{
+      const a=amountOf(amounts[role],p.code),lv={less:1,normal:2,more:3}[a];
+      const amt=amtOn?`<button class="amt" data-role="${role}" data-code="${p.code}" aria-label="How much ${p.name} shows: ${a}. Tap to change" title="How much shows: ${a}">${[1,2,3].map(i=>`<i${i<=lv?' class="on"':''}></i>`).join('')}</button>`:'';
       const on=!!(k&&k.cans.some(c=>c.code===p.code));
       const body=`<span class="cantop" style="--c:${p.hex}"></span><span class="rname"><b>${p.name}</b><small>${p.code}</small></span>`;
-      return `<div class="row${lastAdded===role+':'+p.code?' new':''}">${own?`<button class="swap" data-role="${role}" data-code="${p.code}" aria-label="Swap ${p.name}" title="Swap this can">${body}</button>`:body}<button class="pin" data-role="${role}" data-code="${p.code}" aria-pressed="${on}" aria-label="${on?'Unlock':'Keep'} ${p.name}" title="${on?'Kept: tap to unlock':'Keep this can'}">${on?LOCK_ICON:OPEN_ICON}</button><button class="del" data-role="${role}" data-code="${p.code}" ${n<=min?'disabled':''} aria-label="Remove ${p.name}" title="Remove this colour">${DEL_ICON}</button></div>`;
+      return `<div class="row${lastAdded===role+':'+p.code?' new':''}">${own?`<button class="swap" data-role="${role}" data-code="${p.code}" aria-label="Swap ${p.name}" title="Swap this can">${body}</button>`:body}${amt}<button class="pin" data-role="${role}" data-code="${p.code}" aria-pressed="${on}" aria-label="${on?'Unlock':'Keep'} ${p.name}" title="${on?'Kept: tap to unlock':'Keep this can'}">${on?LOCK_ICON:OPEN_ICON}</button><button class="del" data-role="${role}" data-code="${p.code}" ${n<=min?'disabled':''} aria-label="Remove ${p.name}" title="Remove this colour">${DEL_ICON}</button></div>`;
     }).join('');
     const add=s&&n<max?`<button class="add" data-role="${role}"><i aria-hidden="true">+</i>${ADD_LABEL[role]}</button>`:'';
     const emOn=!!(k&&k.em);
     const em=role==='background'&&s?`<div class="row"><label class="tin pick" id="emTin" for="emPick" style="--c:${s.em}" title="Pick any emulsion colour" tabindex="0" role="button" aria-label="Pick the emulsion colour">${DROP_ICON}</label><span class="rname"><b id="emName">${s.emLabel}</b><small id="emNote">Match ${s.em} at the trade counter · tap the swatch to pick any colour</small></span><button class="pin" id="emPin" aria-pressed="${emOn}" aria-label="${emOn?'Unlock':'Keep'} the emulsion" title="${emOn?'Kept: tap to unlock':'Keep this emulsion'}">${emOn?LOCK_ICON:OPEN_ICON}</button></div>`:'';
     const choose=own&&!k?'':`<button class="choose${k?' on':''}" data-role="${role}">${k?LOCK_ICON+lockLabel(locks[role]):'Choose colour'}</button>`;
-    const gnote=own?(role==='highlight'&&n>1?'first can is the highlight, the rest are accents':role==='fill'&&n>1?'fades top to bottom in this order':role==='background'?'sprays over the emulsion':''):note;
+    const gnote=own?(role==='highlight'&&n>1?'first can is the highlight, the rest are accents':role==='fill'&&n>1?'fades top to bottom in this order · bars: how much of each shows':role==='d3'&&n>1?'nearest the letter first · bars: how much of each shows':role==='background'?'sprays over the emulsion':''):note;
     return `<section class="group"><div class="ghead"><h3>${label}</h3>${choose}</div>${gnote?`<p class="gnote">${gnote}</p>`:''}${em}${rows}${add}</section>`;
   }).join('')+(s&&s.tip?`<p class="tip">${s.tip}</p>`:'');
   document.querySelectorAll('.choose').forEach(b=>{b.onclick=()=>openSheet(b.dataset.role);});
   document.querySelectorAll('.pin').forEach(b=>{b.onclick=()=>togglePin(b.dataset.role,b.dataset.code);});
+  document.querySelectorAll('.amt').forEach(b=>{b.onclick=()=>cycleAmount(b.dataset.role,b.dataset.code);});
   lastAdded=null; // the "just added" flash shows once
   document.querySelectorAll('.del').forEach(b=>{b.onclick=()=>removeCan(b.dataset.role,b.dataset.code);});
   document.querySelectorAll('.add').forEach(b=>{b.onclick=()=>addCan(b.dataset.role);});
@@ -963,6 +1014,13 @@ function toggleEmPin(){
   if(k.em){const {em,...rest}=k;if(normLock(rest))locks.background=rest;else{delete locks.background;if(s)delete s.locked.background;}}
   else if(s){locks.background={...k,em:s.em};s.locked.background=true;}
   roll(mode==='own'?null:s);
+}
+// Tap the bars on a fill or 3D can: normal → more → less. Only the picture changes; the cans stay as they are.
+function cycleAmount(role,code){
+  const m=amounts[role],next=AMOUNT_NEXT[amountOf(m,code)];
+  if(next==='normal')delete m[code];else m[code]=next;
+  draw();
+  const b=document.querySelector(`.amt[data-role="${role}"][data-code="${code}"]`);if(b)b.focus();
 }
 const ADD_LABEL={fill:'Add a fill colour',d3:'Add a 3D colour',highlight:'Add a highlight or accent',outline:'Add an outline',keyline:'Add a keyline',background:'Add a wall spray'};
 const roleCans=(s,role)=>({fill:s.fill,d3:s.d3,highlight:[...s.hi,...s.acc],outline:s.outline,keyline:s.key,background:s.sprays}[role]);
@@ -1063,7 +1121,7 @@ function openSheet(role,kind,code){
   $('sheetTitle').textContent=lock?'Lock the '+(role==='background'?'wall':ROLE_LABEL[role].toLowerCase()):sheetKind==='swap'&&p?'Swap '+p.name:ADD_LABEL[role];
   $('sheetAny').hidden=!lock;$('famLabel').hidden=!lock;$('fams').hidden=!lock;
   $('canLabel').textContent=lock?'Or add an exact can':'Pick a can';
-  $('q').value='';drawCans();
+  $('q').value='';$('sheet').querySelector('.panel').classList.remove('searching');drawCans();
   $('sheetEm').hidden=!(lock&&role==='background');
   const s=cur();if(role==='background'&&s){$('emPick').value=s.em.toLowerCase();$('sheetEmTin').style.setProperty('--c',s.em);}
   $('sheet').classList.add('open');
@@ -1071,13 +1129,15 @@ function openSheet(role,kind,code){
 function closeSheet(){$('sheet').classList.remove('open');}
 $('fams').innerHTML=FAMILIES.map(f=>`<button class="fam" data-fam="${f}"><span class="cantop" style="--c:${FAM_HEX[f]}"></span>${cap(f)}</button>`).join('');
 document.querySelectorAll('.fam').forEach(b=>{b.onclick=()=>setLock(sheetRole,{family:b.dataset.fam});});
-$('q').oninput=drawCans;
+// While searching, the family buttons step aside so the matching cans have the room above the keyboard.
+$('q').oninput=()=>{$('sheet').querySelector('.panel').classList.toggle('searching',!!$('q').value.trim());drawCans();$('canlist').scrollTop=0;};
+
 $('sheetAny').onclick=()=>setLock(sheetRole,null);
 $('sheetClose').onclick=closeSheet;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
 $('clearAll').onclick=()=>{
   if(mode==='own')own=ownScheme(OWN_START);
-  ROLES.forEach(r=>{delete locks[r];delete counts[r];});roll();
+  ROLES.forEach(r=>{delete locks[r];delete counts[r];});amounts={fill:{},d3:{}};roll();
 };
 
 // ---- export: an image of the scheme and a bullet list ----
@@ -1106,7 +1166,7 @@ function paintS(ctx,s,size){ // same picture as previewSvg, drawn on a canvas
   const off=document.createElement('canvas');off.width=off.height=size;
   const o=off.getContext('2d');o.scale(k,k);o.font=font;o.textAlign='center';
   const m=o.measureText('S'),g=o.createLinearGradient(0,Y-m.actualBoundingBoxAscent+7,0,Y+m.actualBoundingBoxDescent+7);
-  fillStops(s).forEach(([of,c])=>g.addColorStop(Math.min(1,of),c));
+  fillStops(s,amounts.fill).forEach(([of,c])=>g.addColorStop(Math.min(1,of),c));
   o.fillStyle=g;o.fillText('S',X+6,Y+7);
   o.globalCompositeOperation='destination-in';o.fillStyle='#000';o.fillText('S',X,Y);
   ctx.restore();ctx.drawImage(off,0,0);
@@ -1177,7 +1237,7 @@ function shareUrl(){
   const s=cur();if(!s)return '';
   const here=/^https?:$/.test(location.protocol)&&(SHARE_HOSTS.includes(location.hostname)||location.hostname.endsWith('.workers.dev'));
   const base=here?location.origin+location.pathname:'https://schemes.stuc.dev/';
-  return base+'?'+(s.own?encodeShare(s,locks,{},null):encodeShare(s,locks,counts,seeds[sel]));
+  return base+'?'+(s.own?encodeShare(s,locks,{},null,amounts):encodeShare(s,locks,counts,seeds[sel],amounts));
 }
 function openShare(){
   const u=shareUrl();if(!u)return;
@@ -1197,7 +1257,7 @@ function openShared(q){
   const d=decodeShare(q),r=d&&restoreShare(d);
   if(!r)return false;
   ROLES.forEach(k=>{delete locks[k];delete counts[k];});
-  Object.assign(locks,d.locks);Object.assign(counts,d.counts);
+  Object.assign(locks,d.locks);Object.assign(counts,d.counts);amounts={fill:{},d3:{},...d.amounts};
   if(r.scheme.own){own=r.scheme;mode='own';roll();return true;}
   mode='suggest';sel=d.type;seeds[sel]=r.seed;r.scheme.shared=true;
   roll(r.scheme);

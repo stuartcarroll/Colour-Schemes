@@ -143,3 +143,12 @@ remaining roles filled in.
    conflict named as in 9. Nothing is invented apart from the default white highlight and black outline.
 34. Export and Share work on My scheme. Its link is `t=own` with the cans exactly as listed and no seed; older links
    still open in Suggestions.
+
+### How much of each colour shows (added Dec 2026)
+35. With two or more cans in the fill or the 3D, each can row has a small bars button that sets how much of that
+   can shows in the preview and export: normal (the default), more or less. Tapping cycles normal → more → less.
+   Each can gets a share of the run in proportion 2 / 4 / 1, so with three fills "more" is half the letter.
+36. A fade holds each colour solid through the middle half of its share and blends across the edges; clash paints hard
+   blocks the size of each share; several 3D cans split the drop the same way. Only the picture changes, never the cans.
+37. Amounts belong to the can, in both modes, and Reset clears them. Share links carry them as `fa=`/`da=`, one letter
+   per can in order (`n` normal, `m` more, `l` less), only when one isn't normal. Older links open with every can at normal.
