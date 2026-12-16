@@ -118,3 +118,11 @@ remaining roles filled in.
 - 200 seeded runs across random lock combinations: every lock held, fills in descending lightness,
   no can shared between fill, 3D and wall sprays, no thrown errors.
 - Browser check on a phone-width viewport: lock controls usable, cards scroll, export image downloads and the list copies.
+
+### Emulsion colour picker (added Dec 2026)
+25. The wall emulsion swatch is a colour picker: tap it and choose any colour, not only one matched to a can.
+   The wall's lock sheet has the same picker ("Pick any emulsion colour"). While dragging, the preview follows.
+26. A picked emulsion is kept like a padlocked can (its own padlock on the emulsion row; tap to let it go).
+   The card on screen keeps its cans; the other types re-roll around the emulsion's hue, as with a background
+   lock. A neutral pick (grey, black, white) never rules a type out. It sits alongside any wall family or cans.
+27. Share links mark a picked emulsion with `*` after its hex, e.g. `w=D13B8F*.317.280`; older links are unchanged.

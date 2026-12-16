@@ -273,3 +273,47 @@ test('a broken or tampered link is ignored, never thrown', () => {
   }
   assert.equal(E.decodeShare('?t=nope'), null);
 });
+
+test('picked emulsion: the wall is exactly that colour and the types fit its hue', () => {
+  const locks = { background: { em: '#2a6fdb' } };
+  const all = E.generateAll(locks, E.makeRng(7));
+  assert.ok(all.schemes.length >= 1, 'at least one type fits a blue wall');
+  for (const s of all.schemes) {
+    assert.equal(s.em, '#2A6FDB', `${s.type}: emulsion is the picked colour`);
+    assert.equal(s.emLabel, 'Your emulsion');
+    assert.equal(s.bgDark, E.hexToHsl('#2A6FDB').l < 50);
+  }
+});
+
+test('picked emulsion works with a family and exact wall cans too', () => {
+  const can = E.PAL.find(p => p.fam === 'green' && p.s > 30).code;
+  const s = E.generate('complementary', { background: { em: '#3C8D4A', cans: [can] } }, E.makeRng(3));
+  if (s) {
+    assert.equal(s.em, '#3C8D4A');
+    assert.ok(codes(s.sprays).includes(can));
+  }
+  const grey = E.generateAll({ background: { em: '#808080' } }, E.makeRng(5));
+  assert.equal(grey.schemes.length, E.TYPES.length, 'a neutral emulsion never rules a type out');
+});
+
+test('a bad picked emulsion is ignored, never an error', () => {
+  assert.equal(E.normLock({ em: 'nope' }), null);
+  assert.equal(E.generateAll({ background: { em: 'zzz' } }, E.makeRng(1)).schemes.length, E.TYPES.length);
+});
+
+test('share links carry a picked emulsion and bring it back kept', () => {
+  const locks = { background: { em: '#C0FFEE' } };
+  const s = E.generate('mono', locks, E.makeRng(11)) || E.generate('analogous', locks, E.makeRng(11));
+  assert.ok(s);
+  const q = E.encodeShare(s, locks, {}, 11);
+  assert.match(q, /w=C0FFEE\*/);
+  const d = E.decodeShare(q);
+  assert.equal(d.locks.background.em, '#C0FFEE');
+  const r = E.restoreShare(d);
+  assert.equal(r.scheme.em, '#C0FFEE');
+  // An emulsion that wasn't picked travels without the star and isn't a lock.
+  const plain = E.generate('triadic', {}, E.makeRng(2));
+  const d2 = E.decodeShare(E.encodeShare(plain, {}, {}, 2));
+  assert.equal(d2.locks.background, undefined);
+  assert.equal(d2.em, plain.em);
+});

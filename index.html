@@ -48,6 +48,14 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
 .row{display:flex;align-items:center;gap:12px;padding:5px 0}
 .cantop{width:46px;height:46px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle,#dcdcdc 0 6%,#111 7% 30%,var(--c) 31% 82%,#9a9d9f 83% 100%);box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .tin{width:46px;height:46px;border-radius:5px;flex-shrink:0;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+/* The emulsion swatch is a colour picker: the native input sits invisibly over it. */
+.tin.pick{position:relative;cursor:pointer}
+.tin.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
+.tin.pick svg{position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;padding:3px;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:50%;pointer-events:none}
+.tin.pick:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+label.wide{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+label.wide input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
+label.wide[hidden]{display:none}
 .rname{flex:1;min-width:0}
 .rname b{display:block;font-size:1.15rem;font-weight:700;font-stretch:75%;line-height:1.15}
 .rname small{display:block;color:var(--dim);font-size:.86rem}
@@ -117,6 +125,7 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
 <div class="sheet" id="sheet"><div class="panel">
   <div class="sheet-head"><h3 id="sheetTitle">Lock</h3><button class="link" id="sheetClose">Close</button></div>
   <button class="wide" id="sheetAny">Unlock this section</button>
+  <label class="wide" id="sheetEm" hidden><span class="tin" id="sheetEmTin" style="--c:#E6E6E6;width:28px;height:28px"></span>Pick any emulsion colour<input type="color" id="sheetEmIn" aria-label="Pick any emulsion colour"></label>
   <div class="label">A colour family</div>
   <div class="fams" id="fams"></div>
   <div class="label">Or add an exact can</div>
@@ -291,14 +300,17 @@ function normLock(k){
   const codes=[...new Set([...(k.cans||[]),...(k.can?[k.can]:[])])];
   const cans=codes.map(byCode).filter(Boolean);
   const family=k.family&&FAMILIES.includes(k.family)?k.family:null;
-  return (family||cans.length)?{family,cans}:null;
+  // em: a wall emulsion picked freely with the colour picker (any hex, not a can).
+  const em=typeof k.em==='string'&&/^#?[0-9a-f]{6}$/i.test(k.em)?'#'+k.em.replace('#','').toUpperCase():null;
+  return (family||cans.length||em)?{family,cans,em}:null;
 }
 function resolveLocks(locks){
   const L={};
   ROLES.forEach(role=>{
     const n=normLock(locks&&locks[role]);if(!n)return;
     const famNeutral=!n.family||NEUTRAL_FAMS.includes(n.family);
-    L[role]={fam:n.family,famNeutral,famHue:famNeutral?null:toWheel(FAM_HUE[n.family]),cans:n.cans};
+    L[role]={fam:n.family,famNeutral,famHue:famNeutral?null:toWheel(FAM_HUE[n.family]),cans:n.cans,em:n.em,emHue:null};
+    if(n.em){const h=hexToHsl(n.em);if(!NEUTRAL_FAMS.includes(familyOf({code:'',...h})))L[role].emHue=toWheel(h.h);}
   });
   return L;
 }
@@ -311,6 +323,7 @@ function solveBase(plan,L,rng){
     const offs=role==='fill'?null:(plan.allowed[role]||plan.H);
     if(offs==='free')return;
     if(k.famHue!==null)cons.push({role,hue:k.famHue,offs:role==='fill'?[0]:offs});
+    if(k.emHue!==null)cons.push({role,hue:k.emHue,offs});
     k.cans.forEach(p=>{if(!isNeutralCan(p))cons.push({role,hue:p.w,offs:role==='fill'?plan.fillOffs:offs});});
   });
   if(!cons.length)return {base:Math.floor(rng()*360),pick:{}};
@@ -503,7 +516,7 @@ function buildScheme(type,plan,sol,L,rng,counts,keep){
   // ---- background ----
   let em,emLabel,sprays;
   const bk=L.background,nWall=want('background',3);
-  if(bk){
+  if(bk&&(bk.fam||bk.cans.length)){
     const ideal=hueOf('background',plan.bg);
     const firstCan=bk.cans.find(p=>!isNeutralCan(p))||bk.cans[0];
     const rep=firstCan||lockedPick('background',bk,ideal,28,60);
@@ -518,6 +531,13 @@ function buildScheme(type,plan,sol,L,rng,counts,keep){
     const extra=sh.slice(0,Math.max(0,nWall-sprays.length)).sort((a,b)=>b.l-a.l);
     sprays=[...sprays,...extra];
     emLabel=firstCan&&!bk.fam?('Emulsion to match '+firstCan.name):(bk.fam?bk.fam[0].toUpperCase()+bk.fam.slice(1)+' emulsion':'Emulsion to match '+rep.name);
+    if(bk.em){em=bk.em;bgDark=hexToHsl(bk.em).l<50;emLabel='Your emulsion';}
+  }else if(bk){
+    // Only a picked emulsion: the wall is exactly that colour, the sprays sit on its hue (or the plan's, if it's neutral).
+    em=bk.em;bgDark=hexToHsl(bk.em).l<50;emLabel='Your emulsion';
+    const bgHue=bk.emHue!==null?bk.emHue:base+plan.bg;
+    sprays=FX.background.slice();sprays.forEach(p=>used.add(p.code));
+    sprays=[...sprays,...bgSprays(bgHue,bgDark,Math.max(0,nWall-sprays.length))];
   }else{
     const bgHue=base+plan.bg;
     em=emulsion(bgHue,bgDark);emLabel=(bgDark?'Dark':'Light')+' emulsion';
@@ -572,7 +592,7 @@ function generate(type,locks,rng,counts,keep){
 function hasLocks(locks){return ROLES.some(r=>normLock(locks&&locks[r]));}
 function lockText(role,k){
   const r=role==='d3'?'3D':role==='background'?'wall':role,n=normLock(k);
-  const parts=[...(n.family?[n.family]:[]),...n.cans.map(p=>p.name)];
+  const parts=[...(n.em?['emulsion '+n.em]:[]),...(n.family?[n.family]:[]),...n.cans.map(p=>p.name)];
   return r+' '+parts.join(' + ');
 }
 // One scheme per type that fits the locks. If nothing fits, name the pair of locks that can't be reconciled.
@@ -605,7 +625,7 @@ function encodeShare(s,locks,counts,seed){
   ROLES.forEach(role=>{
     const k=normLock(locks&&locks[role])||{family:null,cans:[]},kept=new Set(k.cans.map(p=>p.code));
     const items=[];
-    if(role==='background')items.push(s.em.replace('#','').toUpperCase());
+    if(role==='background')items.push(s.em.replace('#','').toUpperCase()+(k.em?'*':'')); // * = picked emulsion, kept
     if(k.family)items.push(k.family);
     sectionCans(s,role).forEach(p=>{items.push(shareCode(p.code)+(kept.has(p.code)?'*':''));kept.delete(p.code);});
     kept.forEach(c=>items.push(shareCode(c)+'*')); // a padlocked can not on this card still travels
@@ -621,18 +641,19 @@ function decodeShare(q){
   const P=new URLSearchParams(String(q||'').replace(/^[^?]*\?/,'').replace(/^\?/,''));
   const type=P.get('t');
   if(!TYPES.some(t=>t.id===type))return null;
-  const locks={},counts={},cans={};let em=null;
+  const locks={},counts={},cans={};let em=null,pickedEm=null;
   ROLES.forEach(role=>{
     const v=P.get(SHARE_KEY[role]);cans[role]=[];if(!v)return;
     const fam=[],pinned=[];
     v.split('.').filter(Boolean).forEach((t,i)=>{
-      if(role==='background'&&i===0&&/^[0-9a-f]{6}$/i.test(t)){em='#'+t.toUpperCase();return;}
+      if(role==='background'&&i===0&&/^[0-9a-f]{6}\*?$/i.test(t)){em='#'+t.slice(0,6).toUpperCase();if(t.endsWith('*'))pickedEm=em;return;}
       if(FAMILIES.includes(t.toLowerCase())){fam.push(t.toLowerCase());return;}
       const star=t.endsWith('*'),p=unshareCode(star?t.slice(0,-1):t);if(!p)return;
       if(star&&!pinned.includes(p.code))pinned.push(p.code);
       if(!cans[role].includes(p.code))cans[role].push(p.code);
     });
-    if(fam.length||pinned.length){locks[role]={};if(fam.length)locks[role].family=fam[0];if(pinned.length)locks[role].cans=pinned;}
+    const pe=role==='background'?pickedEm:null;
+    if(fam.length||pinned.length||pe){locks[role]={};if(fam.length)locks[role].family=fam[0];if(pinned.length)locks[role].cans=pinned;if(pe)locks[role].em=pe;}
   });
   (P.get('n')||'').split('.').forEach(t=>{
     const m=/^([fdhokw])(\d+)$/.exec(t);if(!m)return;
@@ -673,6 +694,7 @@ const locks={},counts={},seeds={};
 let schemes={},sel=TYPES[Math.floor(Math.random()*TYPES.length)].id,conflict=null;
 const LOCK_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const DEL_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const DROP_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
 const OPEN_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
 
 function listText(s){
@@ -733,7 +755,8 @@ function roll(keep,reseed){
 function lockLabel(k){
   const n=normLock(k);if(!n)return '';
   if(!n.family&&n.cans.length===1)return n.cans[0].name+' '+n.cans[0].code;
-  const parts=[...(n.family?[cap(n.family)+' family']:[]),...(n.cans.length?[n.cans.length+(n.cans.length>1?' cans':' can')]:[])];
+  if(n.em&&!n.family&&!n.cans.length)return 'Your emulsion '+n.em;
+  const parts=[...(n.em?['Your emulsion']:[]),...(n.family?[cap(n.family)+' family']:[]),...(n.cans.length?[n.cans.length+(n.cans.length>1?' cans':' can')]:[])];
   return parts.join(' + ');
 }
 function draw(){
@@ -788,7 +811,8 @@ function drawList(s){
       return `<div class="row${lastAdded===role+':'+p.code?' new':''}"><span class="cantop" style="--c:${p.hex}"></span><span class="rname"><b>${p.name}</b><small>${p.code}</small></span><button class="pin" data-role="${role}" data-code="${p.code}" aria-pressed="${on}" aria-label="${on?'Unlock':'Keep'} ${p.name}" title="${on?'Kept: tap to unlock':'Keep this can'}">${on?LOCK_ICON:OPEN_ICON}</button><button class="del" data-role="${role}" data-code="${p.code}" ${n<=min?'disabled':''} aria-label="Remove ${p.name}" title="Remove this colour">${DEL_ICON}</button></div>`;
     }).join('');
     const add=s&&n<max?`<button class="add" data-role="${role}"><i aria-hidden="true">+</i>${ADD_LABEL[role]}</button>`:'';
-    const em=role==='background'&&s?`<div class="row"><span class="tin" style="--c:${s.em}"></span><span class="rname"><b>${s.emLabel}</b><small>Match ${s.em} at the trade counter</small></span></div>`:'';
+    const emOn=!!(k&&k.em);
+    const em=role==='background'&&s?`<div class="row"><label class="tin pick" id="emTin" style="--c:${s.em}" title="Pick any emulsion colour"><input type="color" id="emPick" value="${s.em.toLowerCase()}" aria-label="Pick the emulsion colour">${DROP_ICON}</label><span class="rname"><b id="emName">${s.emLabel}</b><small id="emNote">Match ${s.em} at the trade counter · tap the swatch to pick any colour</small></span><button class="pin" id="emPin" aria-pressed="${emOn}" aria-label="${emOn?'Unlock':'Keep'} the emulsion" title="${emOn?'Kept: tap to unlock':'Keep this emulsion'}">${emOn?LOCK_ICON:OPEN_ICON}</button></div>`:'';
     return `<section class="group"><div class="ghead"><h3>${label}</h3><button class="choose${k?' on':''}" data-role="${role}">${k?LOCK_ICON+lockLabel(locks[role]):'Choose colour'}</button></div>${note?`<p class="gnote">${note}</p>`:''}${em}${rows}${add}</section>`;
   }).join('')+(s?`<p class="tip">${s.tip}</p>`:'');
   document.querySelectorAll('.choose').forEach(b=>{b.onclick=()=>openSheet(b.dataset.role);});
@@ -796,6 +820,35 @@ function drawList(s){
   lastAdded=null; // the "just added" flash shows once
   document.querySelectorAll('.del').forEach(b=>{b.onclick=()=>removeCan(b.dataset.role,b.dataset.code);});
   document.querySelectorAll('.add').forEach(b=>{b.onclick=()=>addCan(b.dataset.role);});
+  if($('emPick')){
+    $('emPick').oninput=e=>setEmulsion(e.target.value,false);
+    $('emPick').onchange=e=>setEmulsion(e.target.value,true);
+    $('emPin').onclick=toggleEmPin;
+  }
+}
+// The colour picker on the wall emulsion: any colour, kept like a padlocked can. While dragging, only the
+// preview and swatch follow; on release the emulsion is kept and the other types re-roll around its hue.
+function setEmulsion(hex,done){
+  hex=hex.toUpperCase();
+  const s=schemes[sel];
+  if(s){s.em=hex;s.bgDark=hexToHsl(hex).l<50;s.emLabel='Your emulsion';}
+  if(!done){
+    if(s)$('preview').innerHTML=previewSvg(s);
+    if($('emTin'))$('emTin').style.setProperty('--c',hex);
+    if($('emName'))$('emName').textContent='Your emulsion';
+    if($('emNote'))$('emNote').textContent='Match '+hex+' at the trade counter';
+    return;
+  }
+  locks.background={...(locks.background||{}),em:hex};
+  if(s)s.locked.background=true;
+  roll(s);
+}
+// Padlock on the emulsion: keep the one on screen (or let it go), like the padlock on a can.
+function toggleEmPin(){
+  const s=schemes[sel],k=locks.background||{};
+  if(k.em){const {em,...rest}=k;if(normLock(rest))locks.background=rest;else{delete locks.background;if(s)delete s.locked.background;}}
+  else if(s){locks.background={...k,em:s.em};s.locked.background=true;}
+  roll(s);
 }
 const ADD_LABEL={fill:'Add a fill colour',d3:'Add a 3D colour',highlight:'Add a highlight or accent',outline:'Add an outline',keyline:'Add a keyline',background:'Add a wall spray'};
 const roleCans=(s,role)=>({fill:s.fill,d3:s.d3,highlight:[...s.hi,...s.acc],outline:s.outline,keyline:s.key,background:s.sprays}[role]);
@@ -844,8 +897,9 @@ function togglePin(role,code){
   roll(cur);
 }
 function setRole(role,family,cans){
-  if(!family&&!cans.length){delete locks[role];return;}
-  locks[role]={};if(family)locks[role].family=family;if(cans.length)locks[role].cans=cans;
+  const em=locks[role]&&locks[role].em; // a picked emulsion survives changes to the wall's cans and family
+  if(!family&&!cans.length&&!em){delete locks[role];return;}
+  locks[role]={};if(family)locks[role].family=family;if(cans.length)locks[role].cans=cans;if(em)locks[role].em=em;
 }
 // From the picker: a family replaces the section's family; an exact can is added to its kept cans.
 function setLock(role,k){
@@ -866,13 +920,18 @@ function drawCans(){
 }
 function openSheet(role){
   sheetRole=role;$('sheetTitle').textContent='Lock the '+(role==='background'?'wall':ROLE_LABEL[role].toLowerCase());
-  $('q').value='';drawCans();$('sheet').classList.add('open');
+  $('q').value='';drawCans();
+  $('sheetEm').hidden=role!=='background';
+  const s=schemes[sel];if(role==='background'&&s){$('sheetEmIn').value=s.em.toLowerCase();$('sheetEmTin').style.setProperty('--c',s.em);}
+  $('sheet').classList.add('open');
 }
 function closeSheet(){$('sheet').classList.remove('open');}
 $('fams').innerHTML=FAMILIES.map(f=>`<button class="fam" data-fam="${f}"><span class="cantop" style="--c:${FAM_HEX[f]}"></span>${cap(f)}</button>`).join('');
 document.querySelectorAll('.fam').forEach(b=>{b.onclick=()=>setLock(sheetRole,{family:b.dataset.fam});});
 $('q').oninput=drawCans;
 $('sheetAny').onclick=()=>setLock(sheetRole,null);
+$('sheetEmIn').oninput=e=>{$('sheetEmTin').style.setProperty('--c',e.target.value);setEmulsion(e.target.value,false);};
+$('sheetEmIn').onchange=e=>{closeSheet();setEmulsion(e.target.value,true);};
 $('sheetClose').onclick=closeSheet;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
 $('clearAll').onclick=()=>{ROLES.forEach(r=>{delete locks[r];delete counts[r];});roll();};
