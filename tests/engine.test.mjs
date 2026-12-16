@@ -189,3 +189,33 @@ test('a locked accent keeps the white highlight beside it', () => {
   assert.deepEqual(codes(s.hi), ['LP-101']);
   assert.deepEqual(codes(s.acc), ['LP-413']);
 });
+
+test('adding or removing a colour keeps the other cans in that section and the rest of the scheme', () => {
+  const rng = E.makeRng(21);
+  let checked = 0;
+  for (let i = 0; i < 40; i++) for (const t of TYPE_IDS) for (const role of E.ROLES) {
+    const seed = Math.floor(rng() * 1e9);
+    const s = E.generate(t, {}, E.makeRng(seed));
+    const cur = codes(roleCans(s, role));
+    const [lo, hi] = E.COUNT[role];
+    const minN = role === 'fill' && ['route', 'clash'].includes(t) ? 2 : lo;
+    const maxN = role === 'fill' && t === 'route' ? 5 : hi;
+    if (cur.length < maxN) { // add one
+      const a = E.generate(t, {}, E.makeRng(seed), { [role]: cur.length + 1 }, { [role]: cur });
+      const after = codes(roleCans(a, role));
+      cur.forEach(c => assert.ok(after.includes(c), `${t}/${role}: kept ${c} after adding`));
+      assert.equal(after.length, cur.length + 1, `${t}/${role}: one more can`);
+      // A multi-hue fade's wall sits past the end of its route, so a longer fill route moves it.
+      if (!(t === 'route' && role === 'fill')) assert.equal(a.em, s.em, `${t}/${role}: wall emulsion unchanged`);
+      checked++;
+    }
+    if (cur.length > minN) { // remove the first
+      const rest = cur.slice(1);
+      const r = E.generate(t, {}, E.makeRng(seed), { [role]: rest.length }, { [role]: rest });
+      const after = codes(roleCans(r, role));
+      assert.deepEqual([...after].sort(), [...rest].sort(), `${t}/${role}: only the removed can goes`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 1000, `checked ${checked}`);
+});
