@@ -85,7 +85,7 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
 #ximg{display:block;width:100%;max-width:340px;margin:0 auto 12px;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.35);min-height:120px;background:var(--primer)}
 .xbtns{display:flex;gap:8px}
 .xhint{color:var(--dim);font-size:.84rem;margin:-6px 0 14px}
-#xlist{width:100%;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;padding:10px;font-family:inherit;font-size:.92rem;line-height:1.5;margin-bottom:10px;resize:vertical}
+#xlist,#slink{width:100%;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;padding:10px;font-family:inherit;font-size:.92rem;line-height:1.5;margin-bottom:10px;resize:vertical}
 
 @media (min-width:900px){
   body{padding:28px 32px 48px}
@@ -109,7 +109,7 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
     <div class="stage">
       <div class="preview" id="preview"></div>
       <div class="about" id="about"></div>
-      <div class="actions"><button class="btn solid" id="go">Generate</button><button class="btn" id="export">Export</button></div>
+      <div class="actions"><button class="btn solid" id="go">Generate</button><button class="btn" id="export">Export</button><button class="btn" id="share">Share</button></div>
     </div>
     <div class="list" id="list"></div>
   </div>
@@ -122,6 +122,14 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
   <div class="label">Or add an exact can</div>
   <input id="q" type="search" placeholder="Search by name or LP code" autocomplete="off">
   <div class="canlist" id="canlist"></div>
+</div></div>
+<div class="sheet" id="ssheet"><div class="panel">
+  <div class="sheet-head"><h3>Share this scheme</h3><button class="link" id="sClose">Close</button></div>
+  <div class="xscroll">
+    <p class="xhint" style="margin:0 0 12px">The whole scheme is in this link: cans, padlocks, colour counts and the scheme type. Nothing is saved anywhere. Whoever opens it sees this scheme and can tweak it.</p>
+    <textarea id="slink" readonly rows="4"></textarea>
+    <div class="xbtns"><button class="wide" id="sCopy">Copy link</button><button class="wide" id="sShare">Share link</button></div>
+  </div>
 </div></div>
 <div class="sheet" id="xsheet"><div class="panel">
   <div class="sheet-head"><h3>Export</h3><button class="link" id="xClose">Close</button></div>
@@ -583,7 +591,79 @@ function generateAll(locks,rng,counts){
   return {schemes,total:TYPES.length,conflict};
 }
 
-const Engine={PAL,TYPES,ROLES,ROLE_LABEL,FAMILIES,FAM_HEX,TOL,COUNT,WHITE,BLACK,byCode,familyOf,makeRng,generate,generateAll,hasLocks,normLock,toWheel,hexToHsl};
+// ---- share links: the whole scheme lives in the URL, nothing is stored anywhere ----
+// One short param per section, cans by LP number, a * marks a padlocked can, a family lock is a word:
+//   ?t=split&f=green.106.108*.110&d=208&h=101.413&o=104&k=413&w=E3D4C5.131.137&n=f3.w2&s=1x9k2a
+// w starts with the wall emulsion's hex. n is the per-section colour counts, s the type's random seed.
+const SHARE_KEY={fill:'f',d3:'d',highlight:'h',outline:'o',keyline:'k',background:'w'};
+const SHARE_N={f:'fill',d:'d3',h:'highlight',o:'outline',k:'keyline',w:'background'};
+const shareCode=c=>c.replace(/^LP-/,'');
+const unshareCode=t=>byCode(/^\d+$/.test(t)?'LP-'+t:t.toUpperCase());
+function sectionCans(s,role){return {fill:s.fill,d3:s.d3,highlight:[...s.hi,...s.acc],outline:s.outline,keyline:s.key,background:s.sprays}[role];}
+function encodeShare(s,locks,counts,seed){
+  const out=['t='+s.type];
+  ROLES.forEach(role=>{
+    const k=normLock(locks&&locks[role])||{family:null,cans:[]},kept=new Set(k.cans.map(p=>p.code));
+    const items=[];
+    if(role==='background')items.push(s.em.replace('#','').toUpperCase());
+    if(k.family)items.push(k.family);
+    sectionCans(s,role).forEach(p=>{items.push(shareCode(p.code)+(kept.has(p.code)?'*':''));kept.delete(p.code);});
+    kept.forEach(c=>items.push(shareCode(c)+'*')); // a padlocked can not on this card still travels
+    out.push(SHARE_KEY[role]+'='+items.join('.'));
+  });
+  const n=ROLES.filter(r=>counts&&counts[r]!=null).map(r=>SHARE_KEY[r]+counts[r]);
+  if(n.length)out.push('n='+n.join('.'));
+  if(seed!=null)out.push('s='+(seed>>>0).toString(36));
+  return out.join('&');
+}
+// Reads a share query (with or without the ?). Anything it doesn't recognise is dropped, never thrown.
+function decodeShare(q){
+  const P=new URLSearchParams(String(q||'').replace(/^[^?]*\?/,'').replace(/^\?/,''));
+  const type=P.get('t');
+  if(!TYPES.some(t=>t.id===type))return null;
+  const locks={},counts={},cans={};let em=null;
+  ROLES.forEach(role=>{
+    const v=P.get(SHARE_KEY[role]);cans[role]=[];if(!v)return;
+    const fam=[],pinned=[];
+    v.split('.').filter(Boolean).forEach((t,i)=>{
+      if(role==='background'&&i===0&&/^[0-9a-f]{6}$/i.test(t)){em='#'+t.toUpperCase();return;}
+      if(FAMILIES.includes(t.toLowerCase())){fam.push(t.toLowerCase());return;}
+      const star=t.endsWith('*'),p=unshareCode(star?t.slice(0,-1):t);if(!p)return;
+      if(star&&!pinned.includes(p.code))pinned.push(p.code);
+      if(!cans[role].includes(p.code))cans[role].push(p.code);
+    });
+    if(fam.length||pinned.length){locks[role]={};if(fam.length)locks[role].family=fam[0];if(pinned.length)locks[role].cans=pinned;}
+  });
+  (P.get('n')||'').split('.').forEach(t=>{
+    const m=/^([fdhokw])(\d+)$/.exec(t);if(!m)return;
+    const role=SHARE_N[m[1]],[lo,hi]=COUNT[role];counts[role]=Math.max(lo,Math.min(hi,+m[2]));
+  });
+  const sd=P.get('s'),seed=sd&&/^[0-9a-z]{1,7}$/.test(sd)?parseInt(sd,36)>>>0:null;
+  return {type,locks,counts,cans,em,seed};
+}
+// Rebuilds exactly the scheme that was shared: same type, same cans in the same order, same wall.
+function restoreShare(d,rng){
+  if(!d)return null;
+  rng=rng||Math.random;
+  const seed=d.seed!=null?d.seed:Math.floor(rng()*4294967296);
+  const s=generate(d.type,d.locks,makeRng(seed),d.counts)||generate(d.type,{},makeRng(seed),d.counts);
+  if(!s)return null;
+  const get=role=>d.cans[role].map(byCode);
+  if(get('fill').length)s.fill=get('fill');
+  if(get('d3').length)s.d3=get('d3');
+  const hl=get('highlight');if(hl.length){s.hi=hl.slice(0,1);s.acc=hl.slice(1);}
+  if(get('outline').length)s.outline=get('outline');
+  if(get('keyline').length)s.key=get('keyline');
+  if(d.cans.background.length||d.em)s.sprays=get('background');
+  if(d.em&&d.em!==s.em){
+    s.em=d.em;s.bgDark=hexToHsl(d.em).l<50;
+    if(!d.locks.background)s.emLabel=(s.bgDark?'Dark':'Light')+' emulsion';
+  }
+  s.locked={};ROLES.forEach(r=>{if(normLock(d.locks[r]))s.locked[r]=true;});
+  return {scheme:s,seed};
+}
+
+const Engine={PAL,TYPES,ROLES,ROLE_LABEL,FAMILIES,FAM_HEX,TOL,COUNT,WHITE,BLACK,byCode,familyOf,makeRng,generate,generateAll,hasLocks,normLock,toWheel,hexToHsl,encodeShare,decodeShare,restoreShare,sectionCans};
 </script>
 <script>
 // ---- UI ----
@@ -674,7 +754,7 @@ function draw(){
   else if(on){st.textContent=`${fits} of ${TYPES.length} types fit your locks.`;st.className='status';}
   else{st.textContent='';st.className='status';}
   $('clearAll').style.visibility=(on||Object.keys(counts).length)?'visible':'hidden';
-  $('export').disabled=!s;
+  $('export').disabled=!s;$('share').disabled=!s;
   if(!s){
     $('preview').innerHTML='<div class="empty">Nothing to paint yet. Those locks pull in directions no scheme can join up.</div>';
     $('about').innerHTML='';
@@ -724,7 +804,21 @@ const roleCans=(s,role)=>({fill:s.fill,d3:s.d3,highlight:[...s.hi,...s.acc],outl
 function resize(role,codes,n){
   counts[role]=n;
   TYPES.forEach(t=>{if(t.id!==sel)schemes[t.id]=generate(t.id,locks,makeRng(seeds[t.id]),counts);});
-  schemes[sel]=generate(sel,locks,makeRng(seeds[sel]),counts,{[role]:codes})||schemes[sel];
+  const old=schemes[sel];
+  if(old&&old.shared){
+    // A scheme opened from a link may not match its seed, so hold every other section exactly as it was.
+    const keep={};ROLES.forEach(r=>{keep[r]=r===role?codes:roleCans(old,r).map(p=>p.code);});
+    const s=generate(sel,locks,makeRng(seeds[sel]),counts,keep);
+    if(s){
+      const wall=!(role==='fill'&&sel==='route');
+      if(role!=='fill')s.fill=old.fill;if(role!=='d3')s.d3=old.d3;
+      if(role!=='highlight'){s.hi=old.hi;s.acc=old.acc;}
+      if(role!=='outline')s.outline=old.outline;if(role!=='keyline')s.key=old.key;
+      if(role!=='background'&&wall)s.sprays=old.sprays;
+      if(wall){s.em=old.em;s.emLabel=old.emLabel;s.bgDark=old.bgDark;}
+      s.shared=true;schemes[sel]=s;
+    }
+  }else schemes[sel]=generate(sel,locks,makeRng(seeds[sel]),counts,{[role]:codes})||schemes[sel];
   const after=schemes[sel]&&roleCans(schemes[sel],role);
   if(after){const added=after.find(p=>!codes.includes(p.code));lastAdded=added?role+':'+added.code:null;}
   draw();
@@ -873,9 +967,42 @@ $('xCopy').onclick=async()=>{
 $('xClose').onclick=()=>$('xsheet').classList.remove('open');
 $('xsheet').onclick=e=>{if(e.target===$('xsheet'))$('xsheet').classList.remove('open');};
 
+// ---- share: the scheme travels in the link's query string ----
+const SHARE_HOSTS=['schemes.stuc.dev','localhost','127.0.0.1'];
+function shareUrl(){
+  const s=schemes[sel];if(!s)return '';
+  const here=/^https?:$/.test(location.protocol)&&(SHARE_HOSTS.includes(location.hostname)||location.hostname.endsWith('.workers.dev'));
+  const base=here?location.origin+location.pathname:'https://schemes.stuc.dev/';
+  return base+'?'+encodeShare(s,locks,counts,seeds[sel]);
+}
+function openShare(){
+  const u=shareUrl();if(!u)return;
+  $('slink').value=u;
+  $('sShare').style.display=navigator.share?'block':'none';
+  $('ssheet').classList.add('open');
+}
+$('sCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('slink').value);flash($('sCopy'),'Copied');}
+  catch(e){$('slink').focus();$('slink').select();flash($('sCopy'),'Select all, then copy');}
+};
+$('sShare').onclick=async()=>{try{await navigator.share({title:'Loop scheme: '+schemes[sel].title,url:$('slink').value});}catch(e){}};
+$('sClose').onclick=()=>$('ssheet').classList.remove('open');
+$('ssheet').onclick=e=>{if(e.target===$('ssheet'))$('ssheet').classList.remove('open');};
+// Opening a shared link: put back its locks, counts and type, show its scheme exactly, roll the other types around it.
+function openShared(q){
+  const d=decodeShare(q),r=d&&restoreShare(d);
+  if(!r)return false;
+  ROLES.forEach(k=>{delete locks[k];delete counts[k];});
+  Object.assign(locks,d.locks);Object.assign(counts,d.counts);
+  sel=d.type;seeds[sel]=r.seed;r.scheme.shared=true;
+  roll(r.scheme);
+  return true;
+}
+
 $('go').onclick=()=>{lastAdded=null;roll(null,true);};
 $('export').onclick=()=>openExport(schemes[sel]);
-roll();
+$('share').onclick=openShare;
+if(!(location.search&&openShared(location.search)))roll();
 </script>
 </body>
 </html>
