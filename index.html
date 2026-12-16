@@ -84,7 +84,7 @@ label.wide[hidden]{display:none}
 
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.open{display:flex}
-.panel{background:var(--sheet);border-radius:8px 8px 0 0;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;padding:16px 16px 0}
+.panel{background:var(--sheet);border-radius:8px 8px 0 0;width:100%;max-width:560px;max-height:88%;display:flex;flex-direction:column;padding:16px 16px 0}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .sheet-head h3{font-size:1.3rem;font-weight:800;font-stretch:75%}
 .wide{width:100%;min-height:48px;background:none;border:1.5px solid var(--ink);border-radius:4px;font-size:.95rem;font-weight:600;margin-bottom:14px}
@@ -93,6 +93,7 @@ label.wide[hidden]{display:none}
 .fam{display:flex;align-items:center;gap:8px;background:none;border:1.5px solid var(--line);border-radius:4px;padding:6px 8px;font-size:.95rem;font-weight:700;font-stretch:75%;min-height:48px}
 .fam .cantop{width:30px;height:30px}
 #q{width:100%;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;padding:11px;font-family:inherit;font-size:1rem;margin-bottom:6px}
+.panel.searching .find-hide{display:none}
 .canlist{overflow-y:auto;flex:1;min-height:120px;padding-bottom:16px}
 .canrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:7px 0}
 .canrow .cantop{width:34px;height:34px}
@@ -113,7 +114,7 @@ label.wide[hidden]{display:none}
   .actions{position:static;border-top:none;padding:14px 0 0;background:none}
   .list .group:first-child{border-top:none;padding-top:0}
   .sheet{align-items:center}
-  .panel{border-radius:8px;max-height:80vh}
+  .panel{border-radius:8px;max-height:80%}
 }
 </style>
 </head>
@@ -138,10 +139,10 @@ label.wide[hidden]{display:none}
 <input type="color" id="emPick" class="empick" aria-label="Pick the emulsion colour" tabindex="-1">
 <div class="sheet" id="sheet"><div class="panel">
   <div class="sheet-head"><h3 id="sheetTitle">Lock</h3><button class="link" id="sheetClose">Close</button></div>
-  <button class="wide" id="sheetAny">Unlock this section</button>
-  <label class="wide" id="sheetEm" for="emPick" hidden><span class="tin" id="sheetEmTin" style="--c:#E6E6E6;width:28px;height:28px"></span>Pick any emulsion colour</label>
-  <div class="label" id="famLabel">A colour family</div>
-  <div class="fams" id="fams"></div>
+  <button class="wide find-hide" id="sheetAny">Unlock this section</button>
+  <label class="wide find-hide" id="sheetEm" for="emPick" hidden><span class="tin" id="sheetEmTin" style="--c:#E6E6E6;width:28px;height:28px"></span>Pick any emulsion colour</label>
+  <div class="label find-hide" id="famLabel">A colour family</div>
+  <div class="fams find-hide" id="fams"></div>
   <div class="label" id="canLabel">Or add an exact can</div>
   <input id="q" type="search" placeholder="Search by name or LP code" autocomplete="off">
   <div class="canlist" id="canlist"></div>
@@ -1114,15 +1115,26 @@ function openSheet(role,kind,code){
   $('sheetTitle').textContent=lock?'Lock the '+(role==='background'?'wall':ROLE_LABEL[role].toLowerCase()):sheetKind==='swap'&&p?'Swap '+p.name:ADD_LABEL[role];
   $('sheetAny').hidden=!lock;$('famLabel').hidden=!lock;$('fams').hidden=!lock;
   $('canLabel').textContent=lock?'Or add an exact can':'Pick a can';
-  $('q').value='';drawCans();
+  $('q').value='';$('sheet').querySelector('.panel').classList.remove('searching');drawCans();
   $('sheetEm').hidden=!(lock&&role==='background');
   const s=cur();if(role==='background'&&s){$('emPick').value=s.em.toLowerCase();$('sheetEmTin').style.setProperty('--c',s.em);}
-  $('sheet').classList.add('open');
+  $('sheet').classList.add('open');fitSheets();
 }
-function closeSheet(){$('sheet').classList.remove('open');}
+function closeSheet(){$('sheet').classList.remove('open');fitSheets();}
 $('fams').innerHTML=FAMILIES.map(f=>`<button class="fam" data-fam="${f}"><span class="cantop" style="--c:${FAM_HEX[f]}"></span>${cap(f)}</button>`).join('');
 document.querySelectorAll('.fam').forEach(b=>{b.onclick=()=>setLock(sheetRole,{family:b.dataset.fam});});
-$('q').oninput=drawCans;
+// While searching, the family buttons step aside so the matching cans have the room above the keyboard.
+$('q').oninput=()=>{$('sheet').querySelector('.panel').classList.toggle('searching',!!$('q').value.trim());drawCans();};
+// Phones: the on-screen keyboard shrinks only the visual viewport, so a sheet pinned to the bottom of the page sits
+// behind it. Fit every open sheet to the part of the screen you can see, so its list stays above the keyboard.
+function fitSheets(){
+  const v=window.visualViewport;if(!v)return;
+  document.querySelectorAll('.sheet').forEach(el=>{
+    if(!el.classList.contains('open')){el.style.top=el.style.height=el.style.bottom='';return;}
+    el.style.top=v.offsetTop+'px';el.style.height=v.height+'px';el.style.bottom='auto';
+  });
+}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitSheets);visualViewport.addEventListener('scroll',fitSheets);}
 $('sheetAny').onclick=()=>setLock(sheetRole,null);
 $('sheetClose').onclick=closeSheet;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
