@@ -89,8 +89,19 @@ remaining roles filled in.
    the counts and re-rolls the cans; Reset clears locks and counts.
 22. With several 3D cans the preview's drop runs from the first can (next to the letter) to the last.
 
+### Share links (added Dec 2026)
+23. A Share button beside Export gives a link to the scheme on screen. Everything lives in the link's
+   query string, nothing is stored on a server: the scheme type, every can in every section in order,
+   the wall emulsion, padlocks and family locks, the section counts and the type's random seed.
+   Cans go by LP number, e.g. `?t=split&f=green.106.108*.110&d=208&h=101.413&o=104&k=413&w=E3D4C5.131.137&n=f3&s=1x9k2a`
+   (`*` = padlocked, a word = family lock, `w` starts with the emulsion hex). Typical links are about 100 characters.
+24. Opening a link shows exactly that scheme on its tab, with its locks and counts in place; the other types
+   are generated around the same locks. Adding or removing a colour then keeps every other section as shared.
+   A broken or tampered link is ignored (unknown cans dropped, counts clamped), never an error.
+25. The share sheet shows the link with Copy link, and Share link where the device offers a share menu.
+
 ### Non-goals
-- No new paint brands, no saved schemes, no share links, no accounts.
+- No new paint brands, no saved schemes, no server-side storage, no accounts.
 - No new libraries or build step. It stays one static HTML file.
 
 ## Engineering notes
