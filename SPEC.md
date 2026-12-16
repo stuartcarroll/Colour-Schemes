@@ -77,11 +77,16 @@ remaining roles filled in.
    or one fill can and the outline. Locked fill cans may sit on any hue the scheme's fill uses
    (e.g. both blocks of a clash, any step of a multi-hue fade), so two very different fill cans only fit
    the types that have room for both.
-20. Each section has a − / + count: fill 1–6 (multi-hue fade 2–5, clash 2–6), 3D 1–4, highlight 1–4
-   (the lightest is the highlight, the rest are accents), outline 1–3, keyline 1–3, wall sprays 0–5.
-   A count applies to every type and can't go below the number of locked cans in that section.
-21. Changing a count keeps everything else on screen: each type keeps its random seed until Generate,
-   and each section draws from its own random stream. Reset clears locks and counts.
+20. Adding and removing colours happens on the cans themselves, not with a counter. Every can row has
+   an × that removes that can, and each section ends with an "Add a … colour" row shaped like an empty
+   can. Limits: fill 1–6 (multi-hue fade 2–5, clash 2–6), 3D 1–4, highlight and accents 1–4, outline
+   1–3, keyline 1–3, wall sprays 0–5. At the limit the × is disabled or the Add row disappears.
+   Removing a padlocked can also unlocks it. The new can flashes briefly so you can see what arrived.
+21. Adding or removing keeps everything else on screen: the cans already in that section stay (the
+   engine takes them as `keep` cans, which hold their place without steering the hue like locks do),
+   and every other section is unchanged. The one exception is a multi-hue fade's fill, whose wall sits
+   past the end of the route. The new number of colours applies to every scheme type. Generate keeps
+   the counts and re-rolls the cans; Reset clears locks and counts.
 22. With several 3D cans the preview's drop runs from the first can (next to the letter) to the last.
 
 ### Non-goals
