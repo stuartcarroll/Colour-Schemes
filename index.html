@@ -50,11 +50,10 @@ h1{font-size:1.5rem;font-weight:800;font-stretch:75%;line-height:1.1}
 .tin{width:46px;height:46px;border-radius:5px;flex-shrink:0;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 /* The emulsion swatch is a colour picker: the native input sits invisibly over it. */
 .tin.pick{position:relative;cursor:pointer}
-.tin.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
 .tin.pick svg{position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;padding:3px;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:50%;pointer-events:none}
-.tin.pick:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+.tin.pick:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 label.wide{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
-label.wide input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
+.empick{position:fixed;left:50%;bottom:50%;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
 label.wide[hidden]{display:none}
 .rname{flex:1;min-width:0}
 .rname b{display:block;font-size:1.15rem;font-weight:700;font-stretch:75%;line-height:1.15}
@@ -122,10 +121,13 @@ label.wide[hidden]{display:none}
     <div class="list" id="list"></div>
   </div>
 </div>
+<!-- The one emulsion colour input. It lives outside everything that redraws: removing the input while the
+     phone's colour picker is open crashed Safari. The swatch and the sheet button are labels for it. -->
+<input type="color" id="emPick" class="empick" aria-label="Pick the emulsion colour" tabindex="-1">
 <div class="sheet" id="sheet"><div class="panel">
   <div class="sheet-head"><h3 id="sheetTitle">Lock</h3><button class="link" id="sheetClose">Close</button></div>
   <button class="wide" id="sheetAny">Unlock this section</button>
-  <label class="wide" id="sheetEm" hidden><span class="tin" id="sheetEmTin" style="--c:#E6E6E6;width:28px;height:28px"></span>Pick any emulsion colour<input type="color" id="sheetEmIn" aria-label="Pick any emulsion colour"></label>
+  <label class="wide" id="sheetEm" for="emPick" hidden><span class="tin" id="sheetEmTin" style="--c:#E6E6E6;width:28px;height:28px"></span>Pick any emulsion colour</label>
   <div class="label">A colour family</div>
   <div class="fams" id="fams"></div>
   <div class="label">Or add an exact can</div>
@@ -812,7 +814,7 @@ function drawList(s){
     }).join('');
     const add=s&&n<max?`<button class="add" data-role="${role}"><i aria-hidden="true">+</i>${ADD_LABEL[role]}</button>`:'';
     const emOn=!!(k&&k.em);
-    const em=role==='background'&&s?`<div class="row"><label class="tin pick" id="emTin" style="--c:${s.em}" title="Pick any emulsion colour"><input type="color" id="emPick" value="${s.em.toLowerCase()}" aria-label="Pick the emulsion colour">${DROP_ICON}</label><span class="rname"><b id="emName">${s.emLabel}</b><small id="emNote">Match ${s.em} at the trade counter · tap the swatch to pick any colour</small></span><button class="pin" id="emPin" aria-pressed="${emOn}" aria-label="${emOn?'Unlock':'Keep'} the emulsion" title="${emOn?'Kept: tap to unlock':'Keep this emulsion'}">${emOn?LOCK_ICON:OPEN_ICON}</button></div>`:'';
+    const em=role==='background'&&s?`<div class="row"><label class="tin pick" id="emTin" for="emPick" style="--c:${s.em}" title="Pick any emulsion colour" tabindex="0" role="button" aria-label="Pick the emulsion colour">${DROP_ICON}</label><span class="rname"><b id="emName">${s.emLabel}</b><small id="emNote">Match ${s.em} at the trade counter · tap the swatch to pick any colour</small></span><button class="pin" id="emPin" aria-pressed="${emOn}" aria-label="${emOn?'Unlock':'Keep'} the emulsion" title="${emOn?'Kept: tap to unlock':'Keep this emulsion'}">${emOn?LOCK_ICON:OPEN_ICON}</button></div>`:'';
     return `<section class="group"><div class="ghead"><h3>${label}</h3><button class="choose${k?' on':''}" data-role="${role}">${k?LOCK_ICON+lockLabel(locks[role]):'Choose colour'}</button></div>${note?`<p class="gnote">${note}</p>`:''}${em}${rows}${add}</section>`;
   }).join('')+(s?`<p class="tip">${s.tip}</p>`:'');
   document.querySelectorAll('.choose').forEach(b=>{b.onclick=()=>openSheet(b.dataset.role);});
@@ -820,12 +822,23 @@ function drawList(s){
   lastAdded=null; // the "just added" flash shows once
   document.querySelectorAll('.del').forEach(b=>{b.onclick=()=>removeCan(b.dataset.role,b.dataset.code);});
   document.querySelectorAll('.add').forEach(b=>{b.onclick=()=>addCan(b.dataset.role);});
-  if($('emPick')){
-    $('emPick').oninput=e=>setEmulsion(e.target.value,false);
-    $('emPick').onchange=e=>setEmulsion(e.target.value,true);
+  if($('emPin')){
     $('emPin').onclick=toggleEmPin;
+    $('emTin').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('emPick').click();}};
   }
+  if(s&&!emDragging)$('emPick').value=s.em.toLowerCase();
 }
+// While the picker is open: redraw the preview at most once a frame. When a colour is chosen, wait a moment
+// (some phones send several changes in a row) and then keep it and re-fit the other types, once.
+let emDragging=false,emFrame=0,emTimer=0,emNext=null;
+$('emPick').addEventListener('input',e=>{
+  emDragging=true;emNext=e.target.value;
+  if(!emFrame)emFrame=requestAnimationFrame(()=>{emFrame=0;setEmulsion(emNext,false);});
+});
+$('emPick').addEventListener('change',e=>{
+  emNext=e.target.value;clearTimeout(emTimer);
+  emTimer=setTimeout(()=>{emDragging=false;closeSheet();setEmulsion(emNext,true);},350);
+});
 // The colour picker on the wall emulsion: any colour, kept like a padlocked can. While dragging, only the
 // preview and swatch follow; on release the emulsion is kept and the other types re-roll around its hue.
 function setEmulsion(hex,done){
@@ -835,6 +848,7 @@ function setEmulsion(hex,done){
   if(!done){
     if(s)$('preview').innerHTML=previewSvg(s);
     if($('emTin'))$('emTin').style.setProperty('--c',hex);
+    if($('sheetEmTin'))$('sheetEmTin').style.setProperty('--c',hex);
     if($('emName'))$('emName').textContent='Your emulsion';
     if($('emNote'))$('emNote').textContent='Match '+hex+' at the trade counter';
     return;
@@ -922,7 +936,7 @@ function openSheet(role){
   sheetRole=role;$('sheetTitle').textContent='Lock the '+(role==='background'?'wall':ROLE_LABEL[role].toLowerCase());
   $('q').value='';drawCans();
   $('sheetEm').hidden=role!=='background';
-  const s=schemes[sel];if(role==='background'&&s){$('sheetEmIn').value=s.em.toLowerCase();$('sheetEmTin').style.setProperty('--c',s.em);}
+  const s=schemes[sel];if(role==='background'&&s){$('emPick').value=s.em.toLowerCase();$('sheetEmTin').style.setProperty('--c',s.em);}
   $('sheet').classList.add('open');
 }
 function closeSheet(){$('sheet').classList.remove('open');}
@@ -930,8 +944,6 @@ $('fams').innerHTML=FAMILIES.map(f=>`<button class="fam" data-fam="${f}"><span c
 document.querySelectorAll('.fam').forEach(b=>{b.onclick=()=>setLock(sheetRole,{family:b.dataset.fam});});
 $('q').oninput=drawCans;
 $('sheetAny').onclick=()=>setLock(sheetRole,null);
-$('sheetEmIn').oninput=e=>{$('sheetEmTin').style.setProperty('--c',e.target.value);setEmulsion(e.target.value,false);};
-$('sheetEmIn').onchange=e=>{closeSheet();setEmulsion(e.target.value,true);};
 $('sheetClose').onclick=closeSheet;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
 $('clearAll').onclick=()=>{ROLES.forEach(r=>{delete locks[r];delete counts[r];});roll();};
