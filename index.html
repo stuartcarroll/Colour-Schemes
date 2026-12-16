@@ -94,6 +94,12 @@ label.wide[hidden]{display:none}
 .fam .cantop{width:30px;height:30px}
 #q{width:100%;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px;padding:11px;font-family:inherit;font-size:1rem;margin-bottom:6px}
 .panel.searching .find-hide{display:none}
+/* Phones: the can picker hangs from the top of the screen, search box near the top and results right under it,
+   so the keyboard (which comes up from the bottom and can't always be detected) never covers them. */
+@media (max-width:899px){
+  #sheet{align-items:flex-start}
+  #sheet .panel{border-radius:0 0 8px 8px;max-height:92%;padding-top:calc(12px + env(safe-area-inset-top))}
+}
 .canlist{overflow-y:auto;flex:1;min-height:120px;padding-bottom:16px}
 .canrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:7px 0}
 .canrow .cantop{width:34px;height:34px}
@@ -1118,23 +1124,14 @@ function openSheet(role,kind,code){
   $('q').value='';$('sheet').querySelector('.panel').classList.remove('searching');drawCans();
   $('sheetEm').hidden=!(lock&&role==='background');
   const s=cur();if(role==='background'&&s){$('emPick').value=s.em.toLowerCase();$('sheetEmTin').style.setProperty('--c',s.em);}
-  $('sheet').classList.add('open');fitSheets();
+  $('sheet').classList.add('open');
 }
-function closeSheet(){$('sheet').classList.remove('open');fitSheets();}
+function closeSheet(){$('sheet').classList.remove('open');}
 $('fams').innerHTML=FAMILIES.map(f=>`<button class="fam" data-fam="${f}"><span class="cantop" style="--c:${FAM_HEX[f]}"></span>${cap(f)}</button>`).join('');
 document.querySelectorAll('.fam').forEach(b=>{b.onclick=()=>setLock(sheetRole,{family:b.dataset.fam});});
 // While searching, the family buttons step aside so the matching cans have the room above the keyboard.
-$('q').oninput=()=>{$('sheet').querySelector('.panel').classList.toggle('searching',!!$('q').value.trim());drawCans();};
-// Phones: the on-screen keyboard shrinks only the visual viewport, so a sheet pinned to the bottom of the page sits
-// behind it. Fit every open sheet to the part of the screen you can see, so its list stays above the keyboard.
-function fitSheets(){
-  const v=window.visualViewport;if(!v)return;
-  document.querySelectorAll('.sheet').forEach(el=>{
-    if(!el.classList.contains('open')){el.style.top=el.style.height=el.style.bottom='';return;}
-    el.style.top=v.offsetTop+'px';el.style.height=v.height+'px';el.style.bottom='auto';
-  });
-}
-if(window.visualViewport){visualViewport.addEventListener('resize',fitSheets);visualViewport.addEventListener('scroll',fitSheets);}
+$('q').oninput=()=>{$('sheet').querySelector('.panel').classList.toggle('searching',!!$('q').value.trim());drawCans();$('canlist').scrollTop=0;};
+
 $('sheetAny').onclick=()=>setLock(sheetRole,null);
 $('sheetClose').onclick=closeSheet;
 $('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet();};
