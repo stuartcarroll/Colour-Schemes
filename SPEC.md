@@ -126,3 +126,20 @@ remaining roles filled in.
    The card on screen keeps its cans; the other types re-roll around the emulsion's hue, as with a background
    lock. A neutral pick (grey, black, white) never rules a type out. It sits alongside any wall family or cans.
 27. Share links mark a picked emulsion with `*` after its hex, e.g. `w=D13B8F*.317.280`; older links are unchanged.
+
+### My scheme: build it by hand (added Dec 2026)
+28. Two modes, switched at the top: **My scheme** (the default) and **Suggestions**. My scheme is built by hand;
+   Suggestions are the generated types from 6–11.
+29. My scheme starts with LP-101 White highlight, LP-104 Black outline and a light grey wall (#E3E3E0); fill, 3D,
+   keyline and sprays start empty. "Add a … colour" opens the can list; tapping a can swaps it; × removes it. Any
+   section may be empty (the preview paints an empty section as bare primer). Section limits are the upper limits in 20.
+   Cans stay in the order picked; the first highlight can is the highlight, the rest are accents. The emulsion picker works as in 25.
+30. Padlocks work in both modes and mean the same thing: Suggestions keep only padlocked cans (and family locks, and a
+   padlocked emulsion) fixed. Swapping a padlocked can moves the padlock to the new can; removing it unlocks it.
+31. A line under the mode switch names the scheme types My scheme already follows (`matchTypes`), judged on fill, 3D and a
+   picked emulsion within 25 degrees (`MATCH_TOL`). It is information only and never blocks anything.
+32. Each suggestion has "Use this as my scheme", which copies its cans and wall into My scheme.
+33. When no type fits the locks, Suggestions still paints the padlocked cans themselves (`lockedScheme`), with the
+   conflict named as in 9. Nothing is invented apart from the default white highlight and black outline.
+34. Export and Share work on My scheme. Its link is `t=own` with the cans exactly as listed and no seed; older links
+   still open in Suggestions.
