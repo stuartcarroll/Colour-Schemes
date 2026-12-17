@@ -56,7 +56,7 @@ remaining roles filled in.
     accent shines, outline, keyline). It redraws with every Generate and tab change.
 
 ### Defaults
-14. Default highlight is LP-101 White, never the gloss. No Maxi 600 badges anywhere.
+14. Default highlight is LP-100 White (matt), never LP-101 Gloss White. No Maxi 600 badges anywhere.
 
 ### Export
 15. Each card has an Export button. It offers an image (PNG: scheme name, the letter-S preview and a
@@ -130,7 +130,7 @@ remaining roles filled in.
 ### My scheme: build it by hand (added Dec 2026)
 28. Two modes, switched at the top: **My scheme** (the default) and **Suggestions**. My scheme is built by hand;
    Suggestions are the generated types from 6–11.
-29. My scheme starts with LP-101 White highlight, LP-104 Black outline and a light grey wall (#E3E3E0); fill, 3D,
+29. My scheme starts with LP-100 White highlight, LP-104 Black outline and a light grey wall (#E3E3E0); fill, 3D,
    keyline and sprays start empty. "Add a … colour" opens the can list; tapping a can swaps it; × removes it. Any
    section may be empty (the preview paints an empty section as bare primer). Section limits are the upper limits in 20.
    Cans stay in the order picked; the first highlight can is the highlight, the rest are accents. The emulsion picker works as in 25.
