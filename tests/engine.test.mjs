@@ -186,7 +186,7 @@ test('several locked cans in one section all appear, with the rest filled in', (
 
 test('a locked accent keeps the white highlight beside it', () => {
   const s = E.generate('split', { highlight: { cans: ['LP-413'] } }, E.makeRng(4));
-  assert.deepEqual(codes(s.hi), ['LP-101']);
+  assert.deepEqual(codes(s.hi), ['LP-100']);
   assert.deepEqual(codes(s.acc), ['LP-413']);
 });
 
@@ -322,17 +322,17 @@ test('share links carry a picked emulsion and bring it back kept', () => {
 test('my scheme starts with white highlight, black outline, light grey wall and empty sections', () => {
   const s = E.ownScheme(E.OWN_START);
   assert.equal(s.type, 'own');
-  assert.deepEqual(codes(s.hi), ['LP-101']);
+  assert.deepEqual(codes(s.hi), ['LP-100']);
   assert.deepEqual(codes(s.outline), ['LP-104']);
   assert.equal(s.fill.length + s.d3.length + s.key.length + s.sprays.length + s.acc.length, 0);
   assert.equal(s.em, E.OWN_EM);
 });
 
 test('my scheme keeps cans in the order picked, drops unknown cans and repeats, caps each section', () => {
-  const s = E.ownScheme({ fill: ['LP-122', 'LP-106', 'LP-106', 'LP-999'], highlight: ['LP-413', 'LP-101'], em: 'cc0e00' });
+  const s = E.ownScheme({ fill: ['LP-122', 'LP-106', 'LP-106', 'LP-999'], highlight: ['LP-413', 'LP-100'], em: 'cc0e00' });
   assert.deepEqual(codes(s.fill), ['LP-122', 'LP-106']);
   assert.deepEqual(codes(s.hi), ['LP-413']);
-  assert.deepEqual(codes(s.acc), ['LP-101']);
+  assert.deepEqual(codes(s.acc), ['LP-100']);
   assert.equal(s.em, '#CC0E00');
   assert.equal(s.bgDark, true);
   const many = E.ownScheme({ fill: E.PAL.slice(5, 20).map(p => p.code) });
@@ -340,7 +340,7 @@ test('my scheme keeps cans in the order picked, drops unknown cans and repeats, 
 });
 
 test('my scheme share link round trip, padlocks included', () => {
-  const s = E.ownScheme({ fill: ['LP-106', 'LP-122'], d3: ['LP-328', 'LP-277'], highlight: ['LP-101'], outline: [], keyline: ['LP-208'], background: ['LP-131'], em: '#CC0E00' });
+  const s = E.ownScheme({ fill: ['LP-106', 'LP-122'], d3: ['LP-328', 'LP-277'], highlight: ['LP-100'], outline: [], keyline: ['LP-208'], background: ['LP-131'], em: '#CC0E00' });
   const locks = { d3: { cans: ['LP-328'] }, background: { em: '#CC0E00' } };
   const q = E.encodeShare(s, locks, {}, null);
   const d = E.decodeShare(q);
@@ -369,7 +369,7 @@ test('locks no type fits still give a scheme of exactly the locked cans', () => 
 test('my scheme names the scheme types it already follows', () => {
   assert.equal(E.matchTypes(E.ownScheme(E.OWN_START)), null, 'no colour yet, nothing to judge');
   // Green fill, red 3D: opposite on the painter's wheel.
-  const comp = E.matchTypes(E.ownScheme({ fill: ['LP-258', 'LP-259'], d3: ['LP-138'], highlight: ['LP-101'], outline: ['LP-104'] }));
+  const comp = E.matchTypes(E.ownScheme({ fill: ['LP-258', 'LP-259'], d3: ['LP-138'], highlight: ['LP-100'], outline: ['LP-104'] }));
   assert.ok(comp.includes('complementary'), comp.join());
   const none = E.matchTypes(E.ownScheme({ d3: ['LP-328', 'LP-277'], em: '#CC0E00' }));
   assert.ok(Array.isArray(none));
